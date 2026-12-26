@@ -2,6 +2,15 @@
 
 All notable changes to **CS2-Bridge** (`Testing/` C++20 dynamic inspector & dumper) are documented in this file.
 
+## [0.3.1] - 2026-12-26
+
+### Added
+- Local `Documentation/` git worktree inside `CS2Bridge/` tracking the `Documentation` branch.
+- Dedicated **Beginner** section explaining Memory/RAM, Offsets/RVAs/Hex, Byte Patterns, and Traditional vs. Live Reflection.
+- 3-level collapsible sidebar navigation (Groups, Subgroups, SubSubgroups) with Expand/Collapse controls.
+- Expanded CS2 Tutorials suite (14 guides covering Vitals, Origin/Velocity, `m_fFlags`, EyeAngles, Entity List, Player Loop, SteamID64, Match Stats, Weapons, GameRules/C4, World-to-Screen, 2D Boxes, CalcAngle/FOV, GlobalVars, and Buttons).
+- Enabled GitHub Pages deployment on the `Documentation` branch.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
@@ -43,3 +52,4 @@ All notable changes to **CS2-Bridge** (`Testing/` C++20 dynamic inspector & dump
 
 ### Added
 - Initial Python dynamic external proof-of-concept using MSVC x64 RTTI and Source 2 `SchemaSystem` reflection to locate `LocalPawn` and read live health without hardcoded offsets.
+
