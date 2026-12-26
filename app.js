@@ -1,8 +1,9 @@
 (function () {
-	const DOCS = window.CS2BRIDGE_DOCS || { sections: [], tree: [], pages: [] };
+	const DOCS = window.CS2BRIDGE_DOCS || { sections: [], tree: [], pages: [], referenceItems: [] };
 	const SECTIONS = DOCS.sections || [];
 	const TREE = DOCS.tree || [];
 	const PAGES = DOCS.pages || [];
+	const REF_ITEMS = DOCS.referenceItems || [];
 
 	const htmlEl = document.documentElement;
 	const docsShell = document.getElementById("docsShell");
@@ -268,26 +269,77 @@
 		return html;
 	}
 
+	function matchesRefItem(item, q) {
+		if (!q) return true;
+		const low = q.toLowerCase();
+		return (
+			item.name.toLowerCase().includes(low) ||
+			item.cppType.toLowerCase().includes(low) ||
+			item.scope.toLowerCase().includes(low) ||
+			(item.category && item.category.toLowerCase().includes(low)) ||
+			item.desc.toLowerCase().includes(low) ||
+			(item.readExample && item.readExample.toLowerCase().includes(low))
+		);
+	}
+
+	function renderRefRowsHtml(items, attrName) {
+		return items.map((item, idx) => `<tr>
+			<td>${escapeHtml(item.name)}</td>
+			<td><span class="type-badge">${escapeHtml(item.cppType)}</span></td>
+			<td><code>${escapeHtml(item.size)}</code></td>
+			<td><code>${escapeHtml(item.scope)}</code></td>
+			<td>
+				<div style="margin-bottom:6px">${escapeHtml(item.desc)}</div>
+				${item.readExample ? `<code class="lookup-copy" ${attrName}="${idx}" style="cursor:pointer" title="Click to copy">${escapeHtml(item.readExample)}</code>` : ""}
+			</td>
+		</tr>`).join("");
+	}
+
+	function bindRefCopyHandlers(root, items, attrName) {
+		root.querySelectorAll(`[${attrName}]`).forEach((el) => {
+			el.addEventListener("click", () => {
+				const item = items[Number(el.getAttribute(attrName))];
+				if (item && item.readExample) copyText(item.readExample, item.name);
+			});
+		});
+	}
+
 	function renderSidebar(activePage) {
 		const q = state.searchQuery.trim();
 		const filteredTree = filterTree(TREE, q);
+		const refMatches = q ? REF_ITEMS.filter((item) => matchesRefItem(item, q)).slice(0, 10) : [];
 
-		if (filteredTree.length === 0) {
+		if (filteredTree.length === 0 && refMatches.length === 0) {
 			sidebarNavRoot.innerHTML = `<div class="sidebar-section-label">No matches for "${escapeHtml(q)}"</div>`;
 			return;
 		}
 
-		let html = `<div class="sidebar-tree-controls">
-			<span class="sidebar-section-label" style="padding:0">Navigation</span>
-			<div>
-				<button id="expandAllBtn" class="tree-ctrl-btn" type="button">Expand</button>
-				<button id="collapseAllBtn" class="tree-ctrl-btn" type="button">Collapse</button>
-			</div>
-		</div>`;
+		let html = "";
+		if (filteredTree.length > 0) {
+			html += `<div class="sidebar-tree-controls">
+				<span class="sidebar-section-label" style="padding:0">Navigation</span>
+				<div>
+					<button id="expandAllBtn" class="tree-ctrl-btn" type="button">Expand</button>
+					<button id="collapseAllBtn" class="tree-ctrl-btn" type="button">Collapse</button>
+				</div>
+			</div>`;
 
-		html += `<div class="nav-tree">`;
-		html += renderTreeNodes(filteredTree, 0, activePage.id, q.length > 0);
-		html += `</div>`;
+			html += `<div class="nav-tree">`;
+			html += renderTreeNodes(filteredTree, 0, activePage.id, q.length > 0);
+			html += `</div>`;
+		}
+
+		if (refMatches.length > 0) {
+			html += `<div class="sidebar-section-label" style="margin-top:12px">Fields &amp; Types (${refMatches.length}${REF_ITEMS.filter((i) => matchesRefItem(i, q)).length > 10 ? "+" : ""})</div>`;
+			html += `<div class="nav-tree">`;
+			for (const item of refMatches) {
+				html += `<button class="nav-item" type="button" data-ref-jump="${escapeHtml(item.name)}" style="justify-content:space-between;gap:8px">
+					<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(item.name)}</span>
+					<span class="type-badge" style="font-size:10px;padding:2px 6px;flex-shrink:0">${escapeHtml(item.cppType)}</span>
+				</button>`;
+			}
+			html += `</div>`;
+		}
 
 		sidebarNavRoot.innerHTML = html;
 
@@ -309,6 +361,14 @@
 				navigateTo(btn.getAttribute("data-page"));
 			});
 		});
+
+		sidebarNavRoot.querySelectorAll("[data-ref-jump]").forEach((btn) => {
+			btn.addEventListener("click", () => {
+				state.lookupQuery = btn.getAttribute("data-ref-jump");
+				state.lookupCategory = "All";
+				navigateTo("ref-all");
+			});
+		});
 	}
 
 	function renderPage(page) {
@@ -320,6 +380,7 @@
 
 		let html = `<p class="overview-summary">${escapeHtml(page.summary)}</p>`;
 		const codePayloads = [];
+		const refTablePayloads = [];
 
 		for (const block of page.blocks || []) {
 			if (block.type === "heading") {
@@ -332,8 +393,9 @@
 					<h3 class="info-card-title">${escapeHtml(block.title)}</h3>
 					<p class="info-card-text">${escapeHtml(block.text)}</p>
 				</div>`;
-			} else if (block.type === "cards") {
-				html += `<div class="grid-2">`;
+			} else if (block.type === "cards" || block.type === "cards3") {
+				const gridCls = block.type === "cards3" ? "grid-3" : "grid-2";
+				html += `<div class="${gridCls}">`;
 				for (const item of block.items || []) {
 					html += `<div class="info-card" style="margin-bottom:0">
 						<div style="margin-bottom:10px"><span class="badge-pill ${escapeHtml(item.badgeClass || "")}">${escapeHtml(item.badge)}</span></div>
@@ -393,6 +455,24 @@
 					</button>`;
 				}
 				html += `</div>`;
+			} else if (block.type === "refTable") {
+				const tblIdx = refTablePayloads.length;
+				const items = block.items || [];
+				refTablePayloads.push(items);
+				html += `<div class="data-table-wrap" data-ref-table="${tblIdx}">
+					<table class="data-table">
+						<thead>
+							<tr>
+								<th>Name</th>
+								<th>C++ Type</th>
+								<th>Size</th>
+								<th>Class / Module</th>
+								<th>Read Pattern &amp; Meaning</th>
+							</tr>
+						</thead>
+						<tbody>${renderRefRowsHtml(items, "data-ref-copy")}</tbody>
+					</table>
+				</div>`;
 			} else if (block.type === "typeLookup") {
 				html += `<div class="lookup-toolbar">
 					<input id="lookupSearchInput" class="ios-input" type="text" placeholder="Search field, global, or type (e.g. m_iHealth, float, uint32_t, steamID, flags)..." value="${escapeHtml(state.lookupQuery)}" autocomplete="off" spellcheck="false" />
@@ -443,6 +523,11 @@
 			});
 		});
 
+		pageBody.querySelectorAll("[data-ref-table]").forEach((wrap) => {
+			const items = refTablePayloads[Number(wrap.getAttribute("data-ref-table"))];
+			if (items) bindRefCopyHandlers(wrap, items, "data-ref-copy");
+		});
+
 		const lookupBlock = (page.blocks || []).find((b) => b.type === "typeLookup");
 		if (lookupBlock) {
 			initTypeLookup(lookupBlock);
@@ -460,18 +545,11 @@
 		const items = block.items || [];
 
 		function renderRows() {
-			const q = state.lookupQuery.trim().toLowerCase();
+			const q = state.lookupQuery.trim();
 			const cat = state.lookupCategory;
 			const matched = items.filter((item) => {
 				if (cat !== "All" && item.category !== cat) return false;
-				if (!q) return true;
-				return (
-					item.name.toLowerCase().includes(q) ||
-					item.cppType.toLowerCase().includes(q) ||
-					item.scope.toLowerCase().includes(q) ||
-					item.desc.toLowerCase().includes(q) ||
-					(item.readExample && item.readExample.toLowerCase().includes(q))
-				);
+				return matchesRefItem(item, q);
 			});
 
 			metaEl.textContent = `Showing ${matched.length} of ${items.length} entries (click any code example to copy)`;
@@ -481,23 +559,8 @@
 				return;
 			}
 
-			tbody.innerHTML = matched.map((item, idx) => `<tr>
-				<td>${escapeHtml(item.name)}</td>
-				<td><span class="type-badge">${escapeHtml(item.cppType)}</span></td>
-				<td><code>${escapeHtml(item.size)}</code></td>
-				<td><code>${escapeHtml(item.scope)}</code></td>
-				<td>
-					<div style="margin-bottom:6px">${escapeHtml(item.desc)}</div>
-					${item.readExample ? `<code class="lookup-copy" data-lookup-copy="${idx}" style="cursor:pointer" title="Click to copy">${escapeHtml(item.readExample)}</code>` : ""}
-				</td>
-			</tr>`).join("");
-
-			tbody.querySelectorAll("[data-lookup-copy]").forEach((el) => {
-				el.addEventListener("click", () => {
-					const m = matched[Number(el.getAttribute("data-lookup-copy"))];
-					if (m && m.readExample) copyText(m.readExample, m.name);
-				});
-			});
+			tbody.innerHTML = renderRefRowsHtml(matched, "data-lookup-copy");
+			bindRefCopyHandlers(tbody, matched, "data-lookup-copy");
 		}
 
 		function renderPills() {
