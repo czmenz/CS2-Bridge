@@ -11,8 +11,9 @@
 
 ## Documentation & Website
 
-Full interactive documentation, C++20 tutorials (Entity List, Player Loop, SteamID, `m_fFlags` bitmask reference, World-to-Screen, and deep dives into how our dynamic reflection systems work), and changelogs live on the dedicated **`Documentation`** branch:
+Full interactive documentation, beginner's guide (offsets, byte patterns vs. live reflection), C++20 tutorials (Entity List, Player Loop, SteamID, `m_fFlags` bitmask reference, World-to-Screen, and deep dives into how our dynamic reflection systems work), and changelogs live on the dedicated **`Documentation`** branch and GitHub Pages:
 
+- [Live Documentation Website](https://czmenz.github.io/CS2-Bridge/)
 - [Browse the `Documentation` Branch](https://github.com/czmenz/CS2-Bridge/tree/Documentation)
 - [View Changelog](CHANGELOG.md)
 
