@@ -2,6 +2,13 @@
 
 All notable changes to **CS2-Bridge** (`Testing/` C++20 dynamic inspector & dumper) are documented in this file.
 
+## [0.3.2] - 2026-12-26
+
+### Fixed
+- `dwWeaponC4`: Added 2-hop `CUtlVector<C_C4*>` (`m_pElements`) discovery fallback in `client_dumper.cpp`, resolving `dwWeaponC4` (`0x24C2C00`) reliably when carried or dropped on the ground.
+- `dwGameEntitySystem_highestEntityIndex`: Fixed lower-bound check (`>= 65`) in `CGameEntitySystem` tail scan so low-entity practice maps (`val=255`) resolve cleanly instead of being filtered by stale `chunk 0` slots.
+- `buttons`: Added `0x101` (`257`) pressed-state recognition in `client_extras.cpp`.
+
 ## [0.3.1] - 2026-12-26
 
 ### Added

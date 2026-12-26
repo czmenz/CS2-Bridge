@@ -322,27 +322,13 @@ void discover_highest_entity_index(
     }
 
     if (chunk_base_off && id_stride) {
-        // Dynamic lower bound from chunk 0 (indices 0..511) so small header counters before highestEntityIndex are skipped.
-        int32_t min_expected = 10;
-        if (auto c0_ptr = reader.read<uintptr_t>(ent_sys_ptr + *chunk_base_off)) {
-            if (*c0_ptr && mem.is_readable(*c0_ptr, 512 * (*id_stride))) {
-                auto c0_buf = reader.read_buffer(*c0_ptr, 512 * (*id_stride));
-                for (int i = 0; i < 512 && static_cast<size_t>(i) * (*id_stride) + 8 <= c0_buf.size(); ++i) {
-                    uintptr_t ep = 0;
-                    std::memcpy(&ep, c0_buf.data() + static_cast<size_t>(i) * (*id_stride), sizeof(ep));
-                    if (ep && mem.is_readable(ep, 8)) {
-                        auto vt = reader.read<uintptr_t>(ep);
-                        if (vt && client_mod.contains(*vt)) min_expected = i;
-                    }
-                }
-            }
-        }
-
+        // Scan CGameEntitySystem tail beyond chunk array, excluding 64-bit heap pointer halves.
+        // Skip <= 64 (maxClients / team / small header counters); map + player entities exceed 64.
         auto tail = reader.read_buffer(ent_sys_ptr + kGesTailStartOff, kGesTailProbeBytes);
         for (size_t off = 0; off + 4 <= tail.size(); off += 4) {
             int32_t v = 0;
             std::memcpy(&v, tail.data() + off, 4);
-            if (v < min_expected || v > 16384 || v == 32 || v == 64) continue;
+            if (v < 65 || v > 16384) continue;
 
             size_t q_off = (off / 8) * 8;
             if (q_off + 8 <= tail.size()) {
@@ -509,8 +495,55 @@ ClientDiscoveryResult discover_client_module(
 
     add_singleton("dwViewRender", ".?AVCViewRender@@");
     add_singleton("dwPrediction", ".?AVCPrediction@@");
-    add_singleton("dwPlantedC4", ".?AVC_PlantedC4@@", "None planted");
-    add_singleton("dwWeaponC4", ".?AVC_C4@@", "No C4 entity active");
+    // Supports both 1-hop singletons and 2-hop CUtlVector<T*> globals (e.g. dwWeaponC4 / dwPlantedC4)
+    auto add_singleton_or_vector = [&](const std::string& name,
+                                       const std::string& mangled,
+                                       const char* miss_note = nullptr) {
+        ClientGlobalEntry e;
+        e.name = name;
+        e.method = "MSVC x64 RTTI 1/2-hop (" + mangled + ")";
+        auto vts = cs2::core::find_rtti_primary_vtables(reader, client_mod, mangled, cache);
+        std::vector<uint32_t> slot_rvas;
+        auto insts = cs2::core::find_singleton_instances(reader, client_mod, vts, cache, &slot_rvas);
+        if (!slot_rvas.empty()) {
+            e.found = true;
+            e.rva = slot_rvas[0];
+            e.live_ptr = insts[0];
+            e.preview = "ptr=" + cs2::core::hex_u64(e.live_ptr);
+            out.globals.push_back(std::move(e));
+            return;
+        }
+
+        // 2-hop CUtlVector<T*>.m_pElements fallback: slot -> arr -> ent -> vtable
+        if (!vts.empty()) {
+            std::unordered_set<uintptr_t> vt_set(vts.begin(), vts.end());
+            for (const auto& sec : client_mod.sections) {
+                if (!sec.readable() || !sec.writable() || e.found) continue;
+                const auto& buf = cache.get_section(reader, client_mod, sec);
+                for (size_t off = 0; off + 8 <= buf.size(); off += 8) {
+                    uintptr_t arr = 0;
+                    std::memcpy(&arr, buf.data() + off, sizeof(arr));
+                    if ((arr % 8 != 0) || !mem.is_readable(arr, 8)) continue;
+                    auto ent = reader.read<uintptr_t>(arr);
+                    if (!ent || (*ent % 8 != 0) || !mem.is_readable(*ent, 8)) continue;
+                    auto vt = reader.read<uintptr_t>(*ent);
+                    if (vt && vt_set.find(*vt) != vt_set.end()) {
+                        e.found = true;
+                        e.rva = static_cast<uint32_t>(sec.va + off);
+                        e.live_ptr = *ent;
+                        e.preview = "vec->ptr=" + cs2::core::hex_u64(*ent);
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!e.found && miss_note) e.preview = miss_note;
+        out.globals.push_back(std::move(e));
+    };
+
+    add_singleton_or_vector("dwPlantedC4", ".?AVC_PlantedC4@@", "None planted");
+    add_singleton_or_vector("dwWeaponC4", ".?AVC_C4@@", "No C4 entity active");
 
     // 3. Sensitivity ConVar, Buttons, and CreateInterface exports
     discover_sensitivity_convar(reader, client_mod, tier0_mod, cache, out);

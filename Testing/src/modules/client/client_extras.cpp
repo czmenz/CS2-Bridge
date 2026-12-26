@@ -21,6 +21,7 @@ constexpr size_t kKeyButtonStateMinOff = 0x18;
 constexpr size_t kKeyButtonStateMaxOff = 0x50;
 
 constexpr uint32_t kButtonReleasedVal = 256;          // 0x00000100
+constexpr uint32_t kButtonPressedShort = 257;         // 0x00000101
 constexpr uint32_t kButtonPressedVal = 65537;         // 0x00010001
 constexpr uint32_t kButtonReleasedPacked = 0x01000100;
 constexpr uint32_t kButtonPressedPacked = 0x01000101;
@@ -185,7 +186,7 @@ void discover_client_buttons(
                 if (u == 0x3F000000) has_half_float = true;
                 if (u == 0x7FC00000) has_qnan = true;
                 if (sub >= kKeyButtonStateMinOff && sub <= kKeyButtonStateMaxOff &&
-                    (u == kButtonReleasedVal || u == kButtonPressedVal ||
+                    (u == kButtonReleasedVal || u == kButtonPressedShort || u == kButtonPressedVal ||
                      u == kButtonReleasedPacked || u == kButtonPressedPacked)) {
                     state_off = static_cast<uint32_t>(sub);
                     state_val = u;
@@ -201,7 +202,8 @@ void discover_client_buttons(
                 be.found = true;
                 be.rva = static_cast<uint32_t>(sec.va + off + *state_off);
                 be.state = state_val;
-                be.pressed = (state_val == kButtonPressedVal || state_val == kButtonPressedPacked);
+                be.pressed = (state_val == kButtonPressedShort || state_val == kButtonPressedVal ||
+                              state_val == kButtonPressedPacked);
                 found_map[bname] = std::move(be);
             }
         }
