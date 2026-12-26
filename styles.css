@@ -673,7 +673,7 @@ button.inset-row:hover .inset-chevron {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 4px 10px 6px;
+	padding: 6px 10px 8px;
 }
 
 .tree-ctrl-btn {
@@ -692,6 +692,64 @@ button.inset-row:hover .inset-chevron {
 .tree-ctrl-btn:hover {
 	background: var(--bg-fill);
 	color: var(--text-primary);
+}
+
+/* Interactive Type Lookup Panel */
+.lookup-toolbar {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-bottom: 18px;
+}
+
+.lookup-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.lookup-pill {
+	border: 1px solid var(--border);
+	background: var(--bg-card);
+	color: var(--text-secondary);
+	font-family: var(--font-sans);
+	font-size: 12.5px;
+	font-weight: 500;
+	padding: 5px 12px;
+	border-radius: 9999px;
+	cursor: pointer;
+	transition: background-color var(--dur-fast) var(--ease-soft), border-color var(--dur-fast) var(--ease-soft), color var(--dur-fast) var(--ease-soft);
+}
+
+.lookup-pill:hover {
+	background: var(--bg-fill);
+	color: var(--text-primary);
+}
+
+.lookup-pill.active {
+	background: var(--blue-soft);
+	border-color: rgba(91, 141, 255, 0.35);
+	color: var(--blue);
+}
+
+.type-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 6px;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 500;
+	background: var(--blue-soft);
+	color: var(--blue);
+	border: 1px solid rgba(91, 141, 255, 0.22);
+	white-space: nowrap;
+}
+
+.lookup-meta {
+	font-size: 12px;
+	color: var(--text-tertiary);
+	margin-bottom: 10px;
 }
 
 .nav-disclosure {

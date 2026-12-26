@@ -33,6 +33,8 @@
 		searchQuery: "",
 		activePageId: PAGES[0] ? PAGES[0].id : "overview-intro",
 		expandedGroups: {},
+		lookupQuery: "",
+		lookupCategory: "All",
 	};
 
 	const CHEVRON_SVG = `<svg class="inset-chevron" viewBox="0 0 12 16" fill="none" aria-hidden="true"><path d="M4 3.25L8.75 8 4 12.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -391,6 +393,26 @@
 					</button>`;
 				}
 				html += `</div>`;
+			} else if (block.type === "typeLookup") {
+				html += `<div class="lookup-toolbar">
+					<input id="lookupSearchInput" class="ios-input" type="text" placeholder="Search field, global, or type (e.g. m_iHealth, float, uint32_t, steamID, flags)..." value="${escapeHtml(state.lookupQuery)}" autocomplete="off" spellcheck="false" />
+					<div class="lookup-pills" id="lookupPills"></div>
+				</div>
+				<div class="lookup-meta" id="lookupMeta"></div>
+				<div class="data-table-wrap">
+					<table class="data-table">
+						<thead>
+							<tr>
+								<th>Name</th>
+								<th>C++ Type</th>
+								<th>Size</th>
+								<th>Class / Module</th>
+								<th>Read Pattern &amp; Meaning</th>
+							</tr>
+						</thead>
+						<tbody id="lookupTableBody"></tbody>
+					</table>
+				</div>`;
 			}
 		}
 
@@ -420,6 +442,86 @@
 				navigateTo(btn.getAttribute("data-nav-target"));
 			});
 		});
+
+		const lookupBlock = (page.blocks || []).find((b) => b.type === "typeLookup");
+		if (lookupBlock) {
+			initTypeLookup(lookupBlock);
+		}
+	}
+
+	function initTypeLookup(block) {
+		const input = document.getElementById("lookupSearchInput");
+		const pillsWrap = document.getElementById("lookupPills");
+		const metaEl = document.getElementById("lookupMeta");
+		const tbody = document.getElementById("lookupTableBody");
+		if (!input || !pillsWrap || !metaEl || !tbody) return;
+
+		const cats = block.categories || ["All"];
+		const items = block.items || [];
+
+		function renderRows() {
+			const q = state.lookupQuery.trim().toLowerCase();
+			const cat = state.lookupCategory;
+			const matched = items.filter((item) => {
+				if (cat !== "All" && item.category !== cat) return false;
+				if (!q) return true;
+				return (
+					item.name.toLowerCase().includes(q) ||
+					item.cppType.toLowerCase().includes(q) ||
+					item.scope.toLowerCase().includes(q) ||
+					item.desc.toLowerCase().includes(q) ||
+					(item.readExample && item.readExample.toLowerCase().includes(q))
+				);
+			});
+
+			metaEl.textContent = `Showing ${matched.length} of ${items.length} entries (click any code example to copy)`;
+
+			if (matched.length === 0) {
+				tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-tertiary)">No matching fields or types found.</td></tr>`;
+				return;
+			}
+
+			tbody.innerHTML = matched.map((item, idx) => `<tr>
+				<td>${escapeHtml(item.name)}</td>
+				<td><span class="type-badge">${escapeHtml(item.cppType)}</span></td>
+				<td><code>${escapeHtml(item.size)}</code></td>
+				<td><code>${escapeHtml(item.scope)}</code></td>
+				<td>
+					<div style="margin-bottom:6px">${escapeHtml(item.desc)}</div>
+					${item.readExample ? `<code class="lookup-copy" data-lookup-copy="${idx}" style="cursor:pointer" title="Click to copy">${escapeHtml(item.readExample)}</code>` : ""}
+				</td>
+			</tr>`).join("");
+
+			tbody.querySelectorAll("[data-lookup-copy]").forEach((el) => {
+				el.addEventListener("click", () => {
+					const m = matched[Number(el.getAttribute("data-lookup-copy"))];
+					if (m && m.readExample) copyText(m.readExample, m.name);
+				});
+			});
+		}
+
+		function renderPills() {
+			pillsWrap.innerHTML = cats.map((c) => {
+				const active = c === state.lookupCategory;
+				return `<button class="lookup-pill ${active ? "active" : ""}" type="button" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
+			}).join("");
+
+			pillsWrap.querySelectorAll("[data-cat]").forEach((btn) => {
+				btn.addEventListener("click", () => {
+					state.lookupCategory = btn.getAttribute("data-cat");
+					renderPills();
+					renderRows();
+				});
+			});
+		}
+
+		input.addEventListener("input", () => {
+			state.lookupQuery = input.value;
+			renderRows();
+		});
+
+		renderPills();
+		renderRows();
 	}
 
 	searchInput.addEventListener("focus", () => searchWrap.classList.add("focused"));
