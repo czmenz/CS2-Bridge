@@ -1301,6 +1301,11 @@ bool jump_pressed = (state == 65537 || state == 0x01000101 || (state & 0xFF) == 
 			blocks: [
 				{
 					type: "card",
+					title: "v0.3.2 (2026-12-26) - dwWeaponC4 2-Hop Vector & HighestEntityIndex Fix",
+					text: "Added 2-hop CUtlVector<C_C4*> discovery for dwWeaponC4 (works both carried and dropped on the ground), fixed dwGameEntitySystem_highestEntityIndex lower bound for low-entity practice maps, and added 0x101 (257) button state support.",
+				},
+				{
+					type: "card",
 					title: "v0.3.1 (2026-12-26) - Beginner Guides, Multi-Level Nav & Live GitHub Pages",
 					text: "Added 3-level collapsible Groups/Subgroups/SubSubgroups with Expand/Collapse controls in the Documentation branch, dedicated Beginner section (Memory, Offsets, Byte Patterns, Traditional vs Live Reflection), expanded CS2 Tutorials to 14 guides (including World-to-Screen, 2D Boxes, CalcAngle, GlobalVars, Weapons, C4, SteamID64, m_fFlags), and enabled GitHub Pages.",
 				},
