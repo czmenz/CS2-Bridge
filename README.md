@@ -11,28 +11,28 @@
 
 ## DLL Auto-Dumper Progress (0% - 100%)
 
-**CS2-Bridge** maps each Counter-Strike 2 module incrementally from live memory (globals, `CreateInterface` singletons, RTTI vtables, and `SchemaSystem` classes).
+Progress is tracked strictly per dedicated module under `Testing/src/modules/<dll>/`. Core utilities (`core/`, `schema/`) are not counted as finished DLL dumpers until that DLL has its own module dumper.
 
-| DLL Module | Target Scope | Discovered / Supported | Progress | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **`inputsystem.dll`** | `dwInputSystem`, `dwInputStackSystem`, `CreateInterface`, `HWND` validation | Globals `2/2`, Interfaces `2/2`, RTTI + HWND live check | `██████████` **100%** | Complete |
-| **`schemasystem.dll`** | `CSchemaSystem`, `TypeScope`, `CUtlTSHash` class/field reflection | Core reflection engine + `SchemaSystem_001` active (`586` client classes) | `████████░░` **85%** | Active Core |
-| **`client.dll`** | `14` globals, `16` input buttons, `9` interfaces, `SchemaSystem` fields | Globals `11/14`, Buttons `0/16`, Interfaces `9/9`, Schema `21/21` core fields | `███████░░░` **70%** | Active (Refining) |
-| **`tier0.dll`** | `ICvar` ConVar list, CommandLine, logging/platform exports | `ICvar` ConVar scanner active for `sensitivity`; full export dumper pending | `██░░░░░░░░` **15%** | Partial Helper |
-| **`matchmaking.dll`** | `dwGameTypes`, `GameTypes_001` interface | Module load + PE sections only | `░░░░░░░░░░` **0%** | Next Up |
-| **`engine2.dll`** | `dwBuildNumber`, `dwWindowWidth/Height`, `dwNetworkGameClient`, ticks, `signOnState` | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`soundsystem.dll`** | `dwSoundSystem`, `dwSoundSystem_engineViewData`, interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`networksystem.dll`** | `NetworkSystem` interfaces & netvar helpers | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`resourcesystem.dll`** | `ResourceSystem` interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`vphysics2.dll`** | `VPhysics2` interfaces & physics schema scope | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`panorama.dll`** | Panorama UI engine interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`rendersystemdx11.dll`** | DX11 device / swapchain / render interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`materialsystem2.dll`** | Material system interfaces & schema scope | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`scenesystem.dll`** | Scene system interfaces & world views | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`worldrenderer.dll`** | World renderer interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`animationsystem.dll`** | Animation system interfaces & schema scope | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`particles.dll`** | Particle system interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
-| **`localize.dll`** | Localization interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| DLL Module | Progress | Status | Scope & Auto-Dumpable Coverage |
+| :--- | :--- | :--- | :--- |
+| **`inputsystem.dll`** | `[==========] 100%` | Complete | `modules/inputsystem/`: `dwInputSystem` (`1/1`), `dwInputStackSystem` (`1/1`), `2/2` interfaces, live `HWND` check |
+| **`client.dll`** | `[=======---]  70%` | Active | `modules/client/`: `11/14` globals, `9/9` interfaces, `21/21` core schema fields (`586` classes), `0/16` buttons |
+| **`matchmaking.dll`** | `[----------]   0%` | Next Up | `dwGameTypes`, `GameTypes_001` interface |
+| **`soundsystem.dll`** | `[----------]   0%` | Planned | `dwSoundSystem`, `dwSoundSystem_engineViewData`, interfaces |
+| **`engine2.dll`** | `[----------]   0%` | Planned | `dwBuildNumber`, `dwWindowWidth/Height`, `dwNetworkGameClient`, ticks, `signOnState` |
+| **`schemasystem.dll`** | `[----------]   0%` | No Module Yet | Shared reflection engine in `schema/` only; no dedicated `modules/schemasystem/` dumper yet |
+| **`tier0.dll`** | `[----------]   0%` | No Module Yet | Only `ICvar` sensitivity lookup used in `client`; no dedicated `modules/tier0/` dumper yet |
+| **`networksystem.dll`** | `[----------]   0%` | Planned | Network interfaces and schema scope |
+| **`resourcesystem.dll`** | `[----------]   0%` | Planned | Resource system interfaces |
+| **`vphysics2.dll`** | `[----------]   0%` | Planned | VPhysics2 interfaces and schema scope |
+| **`panorama.dll`** | `[----------]   0%` | Planned | Panorama UI engine interfaces |
+| **`rendersystemdx11.dll`** | `[----------]   0%` | Planned | DX11 render / swapchain interfaces |
+| **`materialsystem2.dll`** | `[----------]   0%` | Planned | Material system interfaces and schema scope |
+| **`scenesystem.dll`** | `[----------]   0%` | Planned | Scene system interfaces |
+| **`worldrenderer.dll`** | `[----------]   0%` | Planned | World renderer interfaces |
+| **`animationsystem.dll`** | `[----------]   0%` | Planned | Animation system interfaces and schema scope |
+| **`particles.dll`** | `[----------]   0%` | Planned | Particle system interfaces |
+| **`localize.dll`** | `[----------]   0%` | Planned | Localization interfaces |
 
 ---
 
