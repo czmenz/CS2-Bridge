@@ -1,0 +1,69 @@
+cmake_minimum_required(VERSION 3.20)
+project(CS2BridgeTester LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ext/imgui")
+
+set(IMGUI_SOURCES
+    "${IMGUI_DIR}/imgui.cpp"
+    "${IMGUI_DIR}/imgui_draw.cpp"
+    "${IMGUI_DIR}/imgui_tables.cpp"
+    "${IMGUI_DIR}/imgui_widgets.cpp"
+    "${IMGUI_DIR}/backends/imgui_impl_win32.cpp"
+    "${IMGUI_DIR}/backends/imgui_impl_dx11.cpp"
+)
+
+set(APP_SOURCES
+    "src/main.cpp"
+    "src/core/memory.cpp"
+    "src/core/rtti.cpp"
+    "src/core/interfaces.cpp"
+    "src/schema/schema_layout.cpp"
+    "src/schema/schema_dumper.cpp"
+    "src/modules/client/client_dumper.cpp"
+    "src/modules/client/client_extras.cpp"
+    "src/modules/client/client_telemetry.cpp"
+    "src/app/bridge_app.cpp"
+    "src/ui/theme.cpp"
+    "src/ui/modules_window.cpp"
+    "src/ui/client_window.cpp"
+    "src/ui/schema_window.cpp"
+    "src/ui/log_window.cpp"
+    "src/ui/dashboard.cpp"
+)
+
+add_executable(CS2Tester WIN32
+    ${IMGUI_SOURCES}
+    ${APP_SOURCES}
+)
+
+target_include_directories(CS2Tester PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${IMGUI_DIR}"
+    "${IMGUI_DIR}/backends"
+)
+
+target_compile_definitions(CS2Tester PRIVATE
+    UNICODE
+    _UNICODE
+    NOMINMAX
+    WIN32_LEAN_AND_MEAN
+)
+
+target_link_libraries(CS2Tester PRIVATE
+    d3d11
+    dxgi
+    d3dcompiler
+    dwmapi
+    user32
+    kernel32
+)
+
+if(MSVC)
+    target_compile_options(CS2Tester PRIVATE /W3 /O2 /utf-8)
+else()
+    target_compile_options(CS2Tester PRIVATE -O2 -Wall -Wextra)
+endif()

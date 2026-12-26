@@ -1,11 +1,21 @@
+# Build & IDE artifacts
+Testing/build/
+build/
+out/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.ilk
+*.exp
+*.lib
+imgui.ini
+
+# Python & caches
 __pycache__/
 *.py[cod]
-*$py.class
-*.pyo
 .venv/
 venv/
-env/
 .vscode/
 .idea/
 *.log
-

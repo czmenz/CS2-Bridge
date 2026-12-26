@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to **CS2-Bridge** (`Testing/` C++20 dynamic inspector & dumper) are documented in this file.
+
+## [0.3.0] - 2026-12-26
+
+### Added
+- Modular C++20 architecture under `Testing/src/`:
+  - `core/` (`memory`, `rtti`, `interfaces`)
+  - `schema/` (`schema_types`, `schema_layout`, `schema_dumper`)
+  - `modules/client/` (`client_types`, `client_dumper`, `client_extras`, `client_telemetry`)
+  - `app/` (`bridge_state`, `bridge_app`)
+  - `ui/` (`theme`, `modules_window`, `client_window`, `schema_window`, `log_window`, `dashboard`)
+- Dynamic `client.dll` discovery for:
+  - `dwViewMatrix` (mathematical 4x4 projection match against `m_angEyeAngles`)
+  - `dwViewAngles` (`QAngle` match inside `CCSGOInput` vs `m_angEyeAngles`)
+  - `dwGlobalVars` (`CGlobalVarsBase` scan via `1/64` tick interval)
+  - `dwGameEntitySystem_highestEntityIndex` (pointer-filtered entity count scan)
+  - `dwSensitivity` (dynamic ConVar string reflection)
+  - All 16 `client.dll` input `buttons` (`KeyButton_t` 2-pass reflection)
+  - All `client.dll` `CreateInterface` exports (`InterfaceReg` + x64 `LEA`/`MOV` RIP decoder)
+- Full web documentation, tutorials, and systems reference moved to the `Documentation` branch.
+
+### Changed
+- Disabled `imgui.ini` file generation (`io.IniFilename = nullptr`).
+- Replaced tight magic probe constants with named search-window constants (`kClassHeaderProbeBytes`, `kConVarProbeBytes`, etc.).
+- Updated `client.dll` ImGui window with tabbed views (**Globals & Schema**, **Buttons**, **Interfaces**).
+
+### Removed
+- Removed static markdown `docs/` folder from `main` in favor of the `Documentation` branch website.
+
+## [0.2.0] - 2026-12-26
+
+### Added
+- Initial C++20 external **CS2Tester** (`Testing/`) using Win32 + DirectX 11 + Dear ImGui.
+- Multi-window dev dashboard with **Modules & DLL Status**, **Dynamic Offsets & Globals**, **LocalPawn & Controller Live**, **Schema Explorer**, **Discovery Log**, and toggleable transparent **Overlay Mode** (`INSERT` click-through).
+- Added `--cli` self-test mode for console verification.
+
+### Removed
+- Removed the initial Python prototype (`dynamic_local_pawn_test.py`).
+
+## [0.1.0] - 2026-12-26
+
+### Added
+- Initial Python dynamic external proof-of-concept using MSVC x64 RTTI and Source 2 `SchemaSystem` reflection to locate `LocalPawn` and read live health without hardcoded offsets.
