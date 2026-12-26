@@ -26,7 +26,9 @@ public:
     BridgeSnapshot run_sync_scan();
 
 private:
-    void run_discovery_pass(BridgeSnapshot& snap);
+    void run_discovery_pass(BridgeSnapshot& snap, bool quiet = false);
+    bool has_pending_core_discovery() const;
+    bool has_pending_round_entities() const;
     void update_telemetry(BridgeSnapshot& snap);
     void add_log(BridgeSnapshot& snap, const std::string& line);
 

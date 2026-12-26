@@ -26,6 +26,25 @@ constexpr uint32_t kButtonPressedVal = 65537;         // 0x00010001
 constexpr uint32_t kButtonReleasedPacked = 0x01000100;
 constexpr uint32_t kButtonPressedPacked = 0x01000101;
 
+bool is_button_pressed(uint32_t state_val) {
+    return state_val == kButtonPressedShort ||
+           state_val == kButtonPressedVal ||
+           state_val == kButtonPressedPacked;
+}
+
+bool keybutton_has_pointer_noise(
+    const cs2::core::ProcessReader& reader,
+    const uint8_t* entry_bytes,
+    size_t state_off) {
+    const auto& mem = reader.memory_map();
+    for (size_t sub = 8; sub + 8 <= state_off; sub += 8) {
+        uintptr_t q = 0;
+        std::memcpy(&q, entry_bytes + sub, sizeof(q));
+        if (mem.is_readable(q, 8)) return true;
+    }
+    return false;
+}
+
 } // namespace
 
 void discover_sensitivity_convar(
@@ -202,14 +221,44 @@ void discover_client_buttons(
                 be.found = true;
                 be.rva = static_cast<uint32_t>(sec.va + off + *state_off);
                 be.state = state_val;
-                be.pressed = (state_val == kButtonPressedShort || state_val == kButtonPressedVal ||
-                              state_val == kButtonPressedPacked);
+                be.pressed = is_button_pressed(state_val);
                 found_map[bname] = std::move(be);
             }
         }
     }
 
-    // Pass 2: pick up uninitialized KeyButton_t structs using learned_state_off
+    // Pass 1b: In Main Menu / pre-spawn, state can be 0 on all buttons.
+    // Learn state_off dynamically from KeyButton_t constants (0.5f + qNaN + 0x0C).
+    if (!learned_state_off) {
+        for (const auto& sec : client_mod.sections) {
+            if (!sec.readable() || !sec.writable() || learned_state_off) continue;
+            const auto& buf = cache.get_section(reader, client_mod, sec);
+            for (size_t off = 0; off + kKeyButtonProbeBytes <= buf.size(); off += 8) {
+                uintptr_t ptr = 0;
+                std::memcpy(&ptr, buf.data() + off, sizeof(ptr));
+                if (str_to_btn.find(ptr) == str_to_btn.end()) continue;
+
+                bool has_half_float = false;
+                std::optional<size_t> qnan_off;
+                for (size_t sub = 8; sub + 4 <= kKeyButtonProbeBytes; sub += 4) {
+                    uint32_t u = 0;
+                    std::memcpy(&u, buf.data() + off + sub, 4);
+                    if (u == 0x3F000000) has_half_float = true;
+                    if (u == 0x7FC00000) qnan_off = sub;
+                }
+                if (!has_half_float || !qnan_off) continue;
+
+                size_t cand_off = *qnan_off + 0x0C;
+                if (cand_off >= kKeyButtonStateMinOff && cand_off <= kKeyButtonStateMaxOff &&
+                    !keybutton_has_pointer_noise(reader, buf.data() + off, cand_off)) {
+                    learned_state_off = static_cast<uint32_t>(cand_off);
+                    break;
+                }
+            }
+        }
+    }
+
+    // Pass 2: pick up remaining KeyButton_t structs (e.g. state==0) using learned_state_off
     if (learned_state_off) {
         for (const auto& sec : client_mod.sections) {
             if (!sec.readable() || !sec.writable()) continue;
@@ -222,18 +271,7 @@ void discover_client_buttons(
                 const std::string& bname = it->second;
                 if (found_map.find(bname) != found_map.end()) continue;
 
-                // KeyButton_t does not store function/data pointers at +0x08..+0x20
-                const auto& mem = reader.memory_map();
-                bool has_ptr = false;
-                for (size_t sub = 8; sub + 8 <= *learned_state_off; sub += 8) {
-                    uintptr_t q = 0;
-                    std::memcpy(&q, buf.data() + off + sub, sizeof(q));
-                    if (mem.is_readable(q, 8)) {
-                        has_ptr = true;
-                        break;
-                    }
-                }
-                if (has_ptr) continue;
+                if (keybutton_has_pointer_noise(reader, buf.data() + off, *learned_state_off)) continue;
 
                 uint32_t st_val = 0;
                 std::memcpy(&st_val, buf.data() + off + *learned_state_off, 4);
@@ -242,7 +280,7 @@ void discover_client_buttons(
                 be.found = true;
                 be.rva = static_cast<uint32_t>(sec.va + off + *learned_state_off);
                 be.state = st_val;
-                be.pressed = (st_val == kButtonPressedVal || st_val == kButtonPressedPacked);
+                be.pressed = is_button_pressed(st_val);
                 found_map[bname] = std::move(be);
             }
         }

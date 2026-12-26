@@ -2,6 +2,15 @@
 
 All notable changes to **CS2-Bridge** (`Testing/` C++20 dynamic inspector & dumper) are documented in this file.
 
+## [0.4.1] - 2026-12-27
+
+### Fixed & Improved
+- `BridgeApp` (`Testing/src/app/bridge_app.cpp`): Added smart background auto-rescan when starting in the Main Menu, transitioning between Menu and Match, or waiting on conditional entities (`dwWeaponC4`, `dwPlantedC4`), with diff-based quiet logging so the log panel stays clean.
+- `discover_client_buttons` (`Testing/src/modules/client/client_extras.cpp`): Added `qNaN + 0x0C` fallback when all `KeyButton_t` states are `0` (in Main Menu / pre-spawn) and unified `is_button_pressed` detection (`0x101`, `65537`, `0x01000101`).
+- `discover_highest_entity_index` (`Testing/src/modules/client/client_dumper.cpp`): Expanded entity chunk verification to slots `0..63` (`>= 2` valid hits) for low-entity states.
+- `UI Status Badges` (`Testing/src/ui/theme.cpp`, `client_window.cpp`): Context-dependent menu/round items now show amber `WAIT` instead of red `MISS`.
+- `README.md`: Replaced Markdown progress table with a unified Documentation-styled SVG dashboard card (`.github/badges/dll-progress.svg`), marking `client.dll` and `inputsystem.dll` at `100%`.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

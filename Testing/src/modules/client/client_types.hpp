@@ -13,6 +13,7 @@ struct ClientGlobalEntry {
     uint32_t rva = 0;
     uintptr_t live_ptr = 0;
     bool found = false;
+    bool contextual_wait = false;
     std::string method;
     std::string preview;
 };

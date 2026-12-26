@@ -46,7 +46,7 @@ void render_client_globals_window(const cs2::app::BridgeSnapshot& snap, UiState&
                     ImGui::TextUnformatted(g.name.c_str());
 
                     ImGui::TableSetColumnIndex(1);
-                    render_status_badge(g.found, "FOUND", "MISS");
+                    render_global_badge(g.found, g.contextual_wait);
 
                     ImGui::TableSetColumnIndex(2);
                     if (g.found) {

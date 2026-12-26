@@ -204,6 +204,7 @@ void discover_view_angles(
             }
         }
     } else {
+        e.contextual_wait = true;
         e.preview = "Needs spawned LocalPawn";
     }
 
@@ -259,6 +260,7 @@ void discover_view_matrix(
             }
         }
     } else {
+        e.contextual_wait = true;
         e.preview = "Needs spawned LocalPawn";
     }
 
@@ -300,19 +302,20 @@ void discover_highest_entity_index(
         if (!vt0 || !client_mod.contains(*vt0)) continue;
 
         // Probe stride between CEntityIdentity entries (e.g. 0x68, 0x70, 0x78, 0x80)
-        // Note: some early slots (like unjoined player slots) can be NULL, so check 1..15.
+        // Check slots 0..63 so low-entity or transitioning maps also resolve cleanly.
         for (size_t st : {size_t(0x70), size_t(0x78), size_t(0x68), size_t(0x80)}) {
             int valid_hits = 0;
-            for (size_t idx = 1; idx < 16; ++idx) {
+            for (size_t idx = 0; idx < 64; ++idx) {
                 auto ei = reader.read<uintptr_t>(c0 + idx * st);
                 if (ei && *ei && mem.is_readable(*ei, 8)) {
                     auto vti = reader.read<uintptr_t>(*ei);
                     if (vti && client_mod.contains(*vti)) {
                         ++valid_hits;
+                        if (valid_hits >= 2) break;
                     }
                 }
             }
-            if (valid_hits >= 3) {
+            if (valid_hits >= 2) {
                 chunk_base_off = off;
                 id_stride = st;
                 break;
@@ -437,6 +440,7 @@ ClientDiscoveryResult discover_client_module(
             e.live_ptr = matched_pawn_ptr;
             e.preview = "ptr=" + cs2::core::hex_u64(matched_pawn_ptr);
         } else {
+            e.contextual_wait = true;
             e.preview = "Not spawned / In menu";
         }
         out.globals.push_back(std::move(e));
@@ -452,6 +456,7 @@ ClientDiscoveryResult discover_client_module(
             e.live_ptr = matched_ctrl_ptr;
             e.preview = "ptr=" + cs2::core::hex_u64(matched_ctrl_ptr);
         } else {
+            e.contextual_wait = true;
             e.preview = "Not in match";
         }
         out.globals.push_back(std::move(e));
@@ -461,7 +466,8 @@ ClientDiscoveryResult discover_client_module(
     auto add_singleton = [&](const std::string& name,
                              const std::string& mangled,
                              const char* miss_note = nullptr,
-                             uintptr_t* out_live_ptr = nullptr) -> std::optional<uint32_t> {
+                             uintptr_t* out_live_ptr = nullptr,
+                             bool contextual = false) -> std::optional<uint32_t> {
         ClientGlobalEntry e;
         e.name = name;
         e.method = "MSVC x64 RTTI (" + mangled + ")";
@@ -477,6 +483,7 @@ ClientDiscoveryResult discover_client_module(
             out.globals.push_back(std::move(e));
             return slot_rvas[0];
         }
+        e.contextual_wait = contextual;
         if (miss_note) e.preview = miss_note;
         out.globals.push_back(std::move(e));
         return std::nullopt;
@@ -487,7 +494,13 @@ ClientDiscoveryResult discover_client_module(
     out.entity_system_rva = add_singleton("dwGameEntitySystem", ".?AVCGameEntitySystem@@", nullptr, &ent_sys_ptr);
     discover_highest_entity_index(reader, client_mod, ent_sys_ptr, out);
 
-    out.game_rules_rva = add_singleton("dwGameRules", ".?AVC_CSGameRules@@", "Only active in match");
+    out.game_rules_rva = add_singleton("dwGameRules", ".?AVC_CSGameRules@@", "Only active in match", nullptr, true);
+    if (!out.game_rules_rva && !out.globals.empty() &&
+        out.globals[out.globals.size() - 2].name == "dwGameEntitySystem_highestEntityIndex" &&
+        !out.globals[out.globals.size() - 2].found) {
+        out.globals[out.globals.size() - 2].contextual_wait = true;
+        out.globals[out.globals.size() - 2].preview = "Waiting for map entities";
+    }
     add_singleton("dwCSGOInput", ".?AVCCSGOInput@@", nullptr, &csgo_input_ptr);
     discover_view_angles(reader, client_mod, csgo_input_ptr, matched_pawn_ptr, out);
     discover_view_matrix(reader, client_mod, cache, matched_pawn_ptr, out);
@@ -538,7 +551,10 @@ ClientDiscoveryResult discover_client_module(
             }
         }
 
-        if (!e.found && miss_note) e.preview = miss_note;
+        if (!e.found) {
+            e.contextual_wait = true;
+            if (miss_note) e.preview = miss_note;
+        }
         out.globals.push_back(std::move(e));
     };
 

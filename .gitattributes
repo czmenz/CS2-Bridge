@@ -1,3 +1,4 @@
 Testing/ext/** linguist-vendored
+.github/** linguist-vendored
 *.hpp linguist-language=C++
 *.cpp linguist-language=C++

@@ -45,12 +45,53 @@ BridgeSnapshot BridgeApp::run_sync_scan() {
     return snap;
 }
 
+bool BridgeApp::has_pending_core_discovery() const {
+    if (!reader_.is_attached() || !client_mod_ || !schema_mod_) return true;
+    if (!client_discovery_.local_pawn_rva ||
+        !client_discovery_.local_ctrl_rva ||
+        !client_discovery_.game_rules_rva ||
+        !client_discovery_.entity_system_rva ||
+        !client_discovery_.highest_entity_off ||
+        !client_discovery_.view_matrix_rva ||
+        !client_discovery_.view_angles_rva ||
+        !client_discovery_.global_vars_rva) {
+        return true;
+    }
+    for (const auto& b : client_discovery_.buttons) {
+        if (!b.found) return true;
+    }
+    return false;
+}
+
+bool BridgeApp::has_pending_round_entities() const {
+    if (!reader_.is_attached() || !client_discovery_.game_rules_rva) return false;
+    for (const auto& g : client_discovery_.globals) {
+        if ((g.name == "dwWeaponC4" || g.name == "dwPlantedC4") && !g.found) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void BridgeApp::tick_and_poll() {
     ULONGLONG now = GetTickCount64();
 
-    if (rescan_requested_.exchange(false) ||
-        (!reader_.is_attached() && now - last_scan_tick_ >= 1500) ||
-        (reader_.is_attached() && !client_discovery_.local_pawn_rva && now - last_scan_tick_ >= 2000)) {
+    bool manual_or_attach = rescan_requested_.exchange(false);
+    bool retry_detached = (!reader_.is_attached() && now - last_scan_tick_ >= 1500);
+    bool retry_core = (reader_.is_attached() && has_pending_core_discovery() && now - last_scan_tick_ >= 2500);
+    bool retry_round = (reader_.is_attached() && has_pending_round_entities() && now - last_scan_tick_ >= 4500);
+
+    if (manual_or_attach || retry_detached || retry_core || retry_round) {
+        bool was_attached = reader_.is_attached();
+        size_t prev_found_globals = 0;
+        size_t prev_found_buttons = 0;
+        for (const auto& g : client_discovery_.globals) {
+            if (g.found) ++prev_found_globals;
+        }
+        for (const auto& b : client_discovery_.buttons) {
+            if (b.found) ++prev_found_buttons;
+        }
+
         last_scan_tick_ = now;
         BridgeSnapshot next;
         {
@@ -59,8 +100,26 @@ void BridgeApp::tick_and_poll() {
         }
         {
             std::lock_guard<std::mutex> lock(core_mutex_);
-            run_discovery_pass(next);
+            bool quiet = was_attached && !manual_or_attach;
+            run_discovery_pass(next, quiet);
             update_telemetry(next);
+
+            if (quiet && next.attached) {
+                size_t new_globals = 0;
+                size_t new_buttons = 0;
+                for (const auto& g : next.client.globals) {
+                    if (g.found) ++new_globals;
+                }
+                for (const auto& b : next.client.buttons) {
+                    if (b.found) ++new_buttons;
+                }
+                if (new_globals != prev_found_globals || new_buttons != prev_found_buttons) {
+                    add_log(next, "Auto-sync update: globals " + std::to_string(new_globals) + "/" +
+                                      std::to_string(next.client.globals.size()) + ", buttons " +
+                                      std::to_string(new_buttons) + "/" +
+                                      std::to_string(next.client.buttons.size()) + ".");
+                }
+            }
         }
         {
             std::lock_guard<std::mutex> lock(snap_mutex_);
@@ -77,6 +136,7 @@ void BridgeApp::tick_and_poll() {
             std::lock_guard<std::mutex> lock(snap_mutex_);
             copy = snapshot_;
         }
+        bool state_dropped = false;
         {
             std::lock_guard<std::mutex> lock(core_mutex_);
             if (!reader_.is_process_alive()) {
@@ -88,17 +148,26 @@ void BridgeApp::tick_and_poll() {
                 rescan_requested_.store(true);
                 return;
             }
+            bool prev_pawn = copy.telemetry.pawn_found;
+            bool prev_rules = copy.telemetry.game_rules_found;
             update_telemetry(copy);
+            if ((prev_pawn && !copy.telemetry.pawn_found) ||
+                (prev_rules && !copy.telemetry.game_rules_found)) {
+                state_dropped = true;
+            }
         }
         {
             std::lock_guard<std::mutex> lock(snap_mutex_);
             snapshot_.telemetry = copy.telemetry;
             snapshot_.status_text = copy.status_text;
         }
+        if (state_dropped) {
+            rescan_requested_.store(true);
+        }
     }
 }
 
-void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
+void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
     sec_cache_.clear();
     client_discovery_ = {};
     inputsystem_discovery_ = {};
@@ -110,7 +179,7 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
         snap.attached = false;
         snap.pid = 0;
         snap.status_text = "Waiting for cs2.exe...";
-        add_log(snap, "cs2.exe not found.");
+        if (!quiet) add_log(snap, "cs2.exe not found.");
         return;
     }
 
@@ -126,6 +195,7 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
             return;
         }
         add_log(snap, "Attached to cs2.exe (PID " + std::to_string(*pid_opt) + ")");
+        quiet = false;
     } else {
         reader_.refresh_memory_map();
     }
@@ -199,14 +269,16 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
         for (const auto& g : snap.inputsystem.globals) {
             if (g.found) ++in_found;
         }
-        add_log(snap, "inputsystem.dll scan complete: " + std::to_string(in_found) + "/" +
-                          std::to_string(snap.inputsystem.globals.size()) + " globals, " +
-                          std::to_string(snap.inputsystem.interfaces.size()) + " interfaces.");
+        if (!quiet) {
+            add_log(snap, "inputsystem.dll scan complete: " + std::to_string(in_found) + "/" +
+                              std::to_string(snap.inputsystem.globals.size()) + " globals, " +
+                              std::to_string(snap.inputsystem.interfaces.size()) + " interfaces.");
+        }
     }
 
     if (!client_mod_ || !schema_mod_) {
         snap.status_text = "Waiting for client.dll and schemasystem.dll...";
-        add_log(snap, "Core modules client.dll / schemasystem.dll not loaded yet.");
+        if (!quiet) add_log(snap, "Core modules client.dll / schemasystem.dll not loaded yet.");
         return;
     }
 
@@ -216,11 +288,13 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
         snap.client_type_scope = schema_.type_scope();
         snap.schema_layout = schema_.layout();
         snap.schema_class_names = schema_.class_names_sorted();
-        add_log(snap, "client.dll SchemaSystem resolved (" + std::to_string(snap.schema_class_names.size()) +
-                          " classes, stride=" + cs2::core::hex_u64(snap.schema_layout.stride) + ")");
+        if (!quiet) {
+            add_log(snap, "client.dll SchemaSystem resolved (" + std::to_string(snap.schema_class_names.size()) +
+                              " classes, stride=" + cs2::core::hex_u64(snap.schema_layout.stride) + ")");
+        }
     } else {
         snap.schema_ready = false;
-        add_log(snap, "SchemaSystem error: " + schema_err);
+        if (!quiet) add_log(snap, "SchemaSystem error: " + schema_err);
     }
 
     client_discovery_ = cs2::modules::client::discover_client_module(
@@ -231,10 +305,13 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
     for (const auto& g : snap.client.globals) {
         if (g.found) ++found_cnt;
     }
-    snap.status_text = "Attached (PID " + std::to_string(snap.pid) + ") | client.dll: " +
+    std::string mode_tag = snap.client.game_rules_rva ? "In Match" : "In Menu";
+    snap.status_text = "Attached (PID " + std::to_string(snap.pid) + " | " + mode_tag + ") | client.dll: " +
                        std::to_string(found_cnt) + "/" + std::to_string(snap.client.globals.size()) + " globals";
-    add_log(snap, "client.dll scan complete: " + std::to_string(found_cnt) + "/" +
-                      std::to_string(snap.client.globals.size()) + " globals resolved.");
+    if (!quiet) {
+        add_log(snap, "client.dll scan complete: " + std::to_string(found_cnt) + "/" +
+                          std::to_string(snap.client.globals.size()) + " globals resolved.");
+    }
 }
 
 void BridgeApp::update_telemetry(BridgeSnapshot& snap) {

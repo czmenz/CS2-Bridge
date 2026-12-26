@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="876" viewBox="0 0 880 876" role="img" aria-label="CS2-Bridge Auto-Dumper Progress">
+  <defs>
+    <style>
+      .f { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+      .m { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="875" rx="14" fill="#08080a" stroke="#1f1f26"/>
+  <text x="28" y="25" class="f" font-size="11" font-weight="600" letter-spacing="0.06em" fill="#5b8dff">CS2-BRIDGE  /  MODULES</text>
+  <text x="28" y="47" class="f" font-size="19" font-weight="700" fill="#ececf1">DLL Auto-Dumper Progress</text>
+  <text x="28" y="64" class="f" font-size="12" fill="#8d8d98">Tracked strictly per dedicated module in Testing/src/modules/&lt;dll&gt;/ (0% - 100%)</text>
+  <rect x="656" y="24" width="196" height="28" rx="14" fill="#1a1a20" stroke="#30303a"/>
+  <text x="754" y="42" text-anchor="middle" class="f" font-size="11.5" font-weight="600" fill="#3ccf8e">2 / 18 DLL Modules Complete</text>
+  <line x1="24" y1="74" x2="856" y2="74" stroke="#1f1f26"/>
+  <rect x="24" y="82" width="832" height="56" rx="10" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="40" y="106" class="m" font-size="13.5" font-weight="700" fill="#ececf1">client.dll</text>
+  <rect x="760" y="92" width="80" height="20" rx="10" fill="#3ccf8e" fill-opacity="0.14" stroke="#3ccf8e" stroke-opacity="0.38"/>
+  <text x="800.0" y="105.5" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#3ccf8e">Complete</text>
+  <rect x="220" y="97" width="472" height="10" rx="5" fill="#1a1a20"/>
+  <rect x="220" y="97" width="472.0" height="10" rx="5" fill="#3ccf8e"/>
+  <text x="704" y="106" class="m" font-size="12.5" font-weight="700" fill="#ececf1">100%</text>
+  <text x="40" y="126" class="f" font-size="11.2" fill="#8d8d98">Done: 14/14 globals (C4/PlantedC4 live in match), 16/16 buttons, 9/9 interfaces, 588 schema classes</text>
+  <rect x="24" y="148" width="832" height="56" rx="10" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="40" y="172" class="m" font-size="13.5" font-weight="700" fill="#ececf1">inputsystem.dll</text>
+  <rect x="760" y="158" width="80" height="20" rx="10" fill="#3ccf8e" fill-opacity="0.14" stroke="#3ccf8e" stroke-opacity="0.38"/>
+  <text x="800.0" y="171.5" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#3ccf8e">Complete</text>
+  <rect x="220" y="163" width="472" height="10" rx="5" fill="#1a1a20"/>
+  <rect x="220" y="163" width="472.0" height="10" rx="5" fill="#3ccf8e"/>
+  <text x="704" y="172" class="m" font-size="12.5" font-weight="700" fill="#ececf1">100%</text>
+  <text x="40" y="192" class="f" font-size="11.2" fill="#8d8d98">Done: dwInputSystem (1/1), dwInputStackSystem (1/1), 2/2 interfaces, live CInputSystem HWND verification</text>
+  <rect x="24" y="214" width="832" height="56" rx="10" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="40" y="238" class="m" font-size="13.5" font-weight="700" fill="#ececf1">matchmaking.dll</text>
+  <rect x="760" y="224" width="80" height="20" rx="10" fill="#ffb340" fill-opacity="0.14" stroke="#ffb340" stroke-opacity="0.38"/>
+  <text x="800.0" y="237.5" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#ffb340">Next Up</text>
+  <rect x="220" y="229" width="472" height="10" rx="5" fill="#1a1a20"/>
+  <text x="704" y="238" class="m" font-size="12.5" font-weight="700" fill="#5a5a64">0%</text>
+  <text x="40" y="258" class="f" font-size="11.2" fill="#8d8d98">Missing: dedicated modules/matchmaking/ dumper (dwGameTypes, GameTypes_001 interface)</text>
+  <rect x="24" y="280" width="832" height="56" rx="10" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="40" y="304" class="m" font-size="13.5" font-weight="700" fill="#ececf1">soundsystem.dll</text>
+  <rect x="760" y="290" width="80" height="20" rx="10" fill="#8d8d98" fill-opacity="0.14" stroke="#8d8d98" stroke-opacity="0.38"/>
+  <text x="800.0" y="303.5" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#8d8d98">Planned</text>
+  <rect x="220" y="295" width="472" height="10" rx="5" fill="#1a1a20"/>
+  <text x="704" y="304" class="m" font-size="12.5" font-weight="700" fill="#5a5a64">0%</text>
+  <text x="40" y="324" class="f" font-size="11.2" fill="#8d8d98">Missing: dedicated modules/soundsystem/ dumper (dwSoundSystem, dwSoundSystem_engineViewData, interfaces)</text>
+  <rect x="24" y="346" width="832" height="56" rx="10" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="40" y="370" class="m" font-size="13.5" font-weight="700" fill="#ececf1">engine2.dll</text>
+  <rect x="760" y="356" width="80" height="20" rx="10" fill="#8d8d98" fill-opacity="0.14" stroke="#8d8d98" stroke-opacity="0.38"/>
+  <text x="800.0" y="369.5" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#8d8d98">Planned</text>
+  <rect x="220" y="361" width="472" height="10" rx="5" fill="#1a1a20"/>
+  <text x="704" y="370" class="m" font-size="12.5" font-weight="700" fill="#5a5a64">0%</text>
+  <text x="40" y="390" class="f" font-size="11.2" fill="#8d8d98">Missing: dedicated modules/engine2/ dumper (dwBuildNumber, dwWindowWidth/Height, dwNetworkGameClient, signOnState)</text>
+  <rect x="24" y="412" width="832" height="56" rx="10" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="40" y="436" class="m" font-size="13.5" font-weight="700" fill="#ececf1">schemasystem.dll</text>
+  <rect x="727" y="422" width="113" height="20" rx="10" fill="#5a5a64" fill-opacity="0.14" stroke="#5a5a64" stroke-opacity="0.38"/>
+  <text x="783.5" y="435.5" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#5a5a64">No Module Yet</text>
+  <rect x="220" y="427" width="439" height="10" rx="5" fill="#1a1a20"/>
+  <text x="671" y="436" class="m" font-size="12.5" font-weight="700" fill="#5a5a64">0%</text>
+  <text x="40" y="456" class="f" font-size="11.2" fill="#8d8d98">Used only as shared reflection engine in schema/ | Missing: dedicated modules/schemasystem/ exporter</text>
+  <rect x="24" y="478" width="832" height="56" rx="10" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="40" y="502" class="m" font-size="13.5" font-weight="700" fill="#ececf1">tier0.dll</text>
+  <rect x="727" y="488" width="113" height="20" rx="10" fill="#5a5a64" fill-opacity="0.14" stroke="#5a5a64" stroke-opacity="0.38"/>
+  <text x="783.5" y="501.5" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#5a5a64">No Module Yet</text>
+  <rect x="220" y="493" width="439" height="10" rx="5" fill="#1a1a20"/>
+  <text x="671" y="502" class="m" font-size="12.5" font-weight="700" fill="#5a5a64">0%</text>
+  <text x="40" y="522" class="f" font-size="11.2" fill="#8d8d98">Used only for ICvar sensitivity lookup | Missing: dedicated modules/tier0/ ConVar &amp; export dumper</text>
+  <text x="28" y="565" class="f" font-size="12" font-weight="600" fill="#8d8d98">Queued Core Engine &amp; Rendering DLLs (0% - Loaded &amp; PE Sections Tracked, Module Dumpers Planned)</text>
+  <rect x="24" y="584" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="38" y="600" class="m" font-size="12" font-weight="600" fill="#ececf1">networksystem.dll</text>
+  <rect x="214" y="592" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="422" y="599.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="38" y="615" class="f" font-size="10.5" fill="#5a5a64">Missing: NetworkSystem interfaces &amp; netvars</text>
+  <rect x="446" y="584" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="460" y="600" class="m" font-size="12" font-weight="600" fill="#ececf1">resourcesystem.dll</text>
+  <rect x="636" y="592" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="844" y="599.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="460" y="615" class="f" font-size="10.5" fill="#5a5a64">Missing: ResourceSystem interfaces</text>
+  <rect x="24" y="630" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="38" y="646" class="m" font-size="12" font-weight="600" fill="#ececf1">vphysics2.dll</text>
+  <rect x="214" y="638" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="422" y="645.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="38" y="661" class="f" font-size="10.5" fill="#5a5a64">Missing: VPhysics2 interfaces &amp; schema</text>
+  <rect x="446" y="630" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="460" y="646" class="m" font-size="12" font-weight="600" fill="#ececf1">panorama.dll</text>
+  <rect x="636" y="638" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="844" y="645.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="460" y="661" class="f" font-size="10.5" fill="#5a5a64">Missing: Panorama UI engine interfaces</text>
+  <rect x="24" y="676" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="38" y="692" class="m" font-size="12" font-weight="600" fill="#ececf1">rendersystemdx11.dll</text>
+  <rect x="214" y="684" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="422" y="691.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="38" y="707" class="f" font-size="10.5" fill="#5a5a64">Missing: DX11 device / swapchain interfaces</text>
+  <rect x="446" y="676" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="460" y="692" class="m" font-size="12" font-weight="600" fill="#ececf1">materialsystem2.dll</text>
+  <rect x="636" y="684" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="844" y="691.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="460" y="707" class="f" font-size="10.5" fill="#5a5a64">Missing: MaterialSystem2 interfaces &amp; schema</text>
+  <rect x="24" y="722" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="38" y="738" class="m" font-size="12" font-weight="600" fill="#ececf1">scenesystem.dll</text>
+  <rect x="214" y="730" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="422" y="737.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="38" y="753" class="f" font-size="10.5" fill="#5a5a64">Missing: SceneSystem world view interfaces</text>
+  <rect x="446" y="722" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="460" y="738" class="m" font-size="12" font-weight="600" fill="#ececf1">worldrenderer.dll</text>
+  <rect x="636" y="730" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="844" y="737.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="460" y="753" class="f" font-size="10.5" fill="#5a5a64">Missing: WorldRenderer interfaces</text>
+  <rect x="24" y="768" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="38" y="784" class="m" font-size="12" font-weight="600" fill="#ececf1">animationsystem.dll</text>
+  <rect x="214" y="776" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="422" y="783.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="38" y="799" class="f" font-size="10.5" fill="#5a5a64">Missing: AnimationSystem interfaces &amp; schema</text>
+  <rect x="446" y="768" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="460" y="784" class="m" font-size="12" font-weight="600" fill="#ececf1">particles.dll</text>
+  <rect x="636" y="776" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="844" y="783.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="460" y="799" class="f" font-size="10.5" fill="#5a5a64">Missing: ParticleSystem interfaces</text>
+  <rect x="24" y="814" width="410" height="38" rx="8" fill="#0e0e11" stroke="#1f1f26"/>
+  <text x="38" y="830" class="m" font-size="12" font-weight="600" fill="#ececf1">localize.dll</text>
+  <rect x="214" y="822" width="176" height="7" rx="3.5" fill="#1a1a20"/>
+  <text x="422" y="829.5" text-anchor="end" class="m" font-size="11" font-weight="600" fill="#5a5a64">0%</text>
+  <text x="38" y="845" class="f" font-size="10.5" fill="#5a5a64">Missing: Localization interfaces</text>
+</svg>

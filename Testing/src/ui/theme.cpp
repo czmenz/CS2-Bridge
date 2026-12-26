@@ -37,6 +37,16 @@ void render_status_badge(bool ok, const char* ok_text, const char* fail_text) {
     ImGui::TextColored(col, "%s", ok ? ok_text : fail_text);
 }
 
+void render_global_badge(bool found, bool contextual_wait) {
+    if (found) {
+        ImGui::TextColored(ImVec4(0.22f, 0.82f, 0.45f, 1.0f), "FOUND");
+    } else if (contextual_wait) {
+        ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.24f, 1.0f), "WAIT");
+    } else {
+        ImGui::TextColored(ImVec4(0.92f, 0.34f, 0.34f, 1.0f), "MISS");
+    }
+}
+
 bool icontains(const std::string& haystack, const char* needle) {
     if (!needle || !*needle) return true;
     std::string h = haystack;

@@ -32,6 +32,7 @@ struct UiState {
 
 void apply_dev_theme();
 void render_status_badge(bool ok, const char* ok_text, const char* fail_text);
+void render_global_badge(bool found, bool contextual_wait);
 bool icontains(const std::string& haystack, const char* needle);
 
 } // namespace cs2::ui
