@@ -1,5 +1,6 @@
 #include "ui/dashboard.hpp"
 #include "ui/client_window.hpp"
+#include "ui/inputsystem_window.hpp"
 #include "ui/log_window.hpp"
 #include "ui/modules_window.hpp"
 #include "ui/schema_window.hpp"
@@ -32,6 +33,8 @@ void render_dashboard(
         ImGui::SameLine();
         ImGui::Checkbox("client.dll", &state.show_client_globals);
         ImGui::SameLine();
+        ImGui::Checkbox("inputsystem.dll", &state.show_inputsystem);
+        ImGui::SameLine();
         ImGui::Checkbox("LocalPawn", &state.show_local_pawn);
         ImGui::SameLine();
         ImGui::Checkbox("Schema", &state.show_schema_explorer);
@@ -57,6 +60,7 @@ void render_dashboard(
 
     if (state.show_modules) render_modules_window(snap, state);
     if (state.show_client_globals) render_client_globals_window(snap, state);
+    if (state.show_inputsystem) render_inputsystem_window(snap, state);
     if (state.show_local_pawn) render_local_pawn_window(snap, state);
     if (state.show_schema_explorer) render_schema_window(app, snap, state);
     if (state.show_logs) render_log_window(snap, state);

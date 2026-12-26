@@ -84,6 +84,7 @@ void BridgeApp::tick_and_poll() {
                 sec_cache_.clear();
                 schema_.reset();
                 client_discovery_ = {};
+                inputsystem_discovery_ = {};
                 rescan_requested_.store(true);
                 return;
             }
@@ -100,6 +101,7 @@ void BridgeApp::tick_and_poll() {
 void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
     sec_cache_.clear();
     client_discovery_ = {};
+    inputsystem_discovery_ = {};
 
     auto pid_opt = cs2::core::ProcessReader::find_process_id(L"cs2.exe");
     if (!pid_opt) {
@@ -187,6 +189,20 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
     client_mod_ = find_loaded("client.dll");
     schema_mod_ = find_loaded("schemasystem.dll");
     tier0_mod_ = find_loaded("tier0.dll");
+    inputsystem_mod_ = find_loaded("inputsystem.dll");
+
+    if (inputsystem_mod_) {
+        inputsystem_discovery_ = cs2::modules::inputsystem::discover_inputsystem_module(
+            reader_, *inputsystem_mod_, sec_cache_);
+        snap.inputsystem = inputsystem_discovery_;
+        size_t in_found = 0;
+        for (const auto& g : snap.inputsystem.globals) {
+            if (g.found) ++in_found;
+        }
+        add_log(snap, "inputsystem.dll scan complete: " + std::to_string(in_found) + "/" +
+                          std::to_string(snap.inputsystem.globals.size()) + " globals, " +
+                          std::to_string(snap.inputsystem.interfaces.size()) + " interfaces.");
+    }
 
     if (!client_mod_ || !schema_mod_) {
         snap.status_text = "Waiting for client.dll and schemasystem.dll...";
@@ -224,9 +240,16 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap) {
 void BridgeApp::update_telemetry(BridgeSnapshot& snap) {
     if (!client_mod_) {
         snap.telemetry = {};
-        return;
+    } else {
+        snap.telemetry = cs2::modules::client::poll_client_telemetry(reader_, *client_mod_, client_discovery_);
     }
-    snap.telemetry = cs2::modules::client::poll_client_telemetry(reader_, *client_mod_, client_discovery_);
+
+    if (!inputsystem_mod_) {
+        snap.input_telemetry = {};
+    } else {
+        snap.input_telemetry = cs2::modules::inputsystem::poll_inputsystem_telemetry(
+            reader_, *inputsystem_mod_, inputsystem_discovery_);
+    }
 }
 
 } // namespace cs2::app

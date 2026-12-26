@@ -151,6 +151,29 @@ int run_cli_mode() {
                     km.section_count);
     }
 
+    std::printf("\ninputsystem.dll Dynamic Globals (%zu):\n", snap.inputsystem.globals.size());
+    for (const auto& g : snap.inputsystem.globals) {
+        std::printf("  %-38s %s rva=0x%X (%s)\n",
+                    g.name.c_str(),
+                    g.found ? "FOUND" : "MISS ",
+                    g.rva,
+                    g.preview.c_str());
+    }
+
+    std::printf("\ninputsystem.dll Interfaces (%zu):\n", snap.inputsystem.interfaces.size());
+    for (const auto& iface : snap.inputsystem.interfaces) {
+        std::printf("  %-32s rva=0x%X ptr=0x%llX\n",
+                    iface.name.c_str(),
+                    iface.rva,
+                    static_cast<unsigned long long>(iface.instance_ptr));
+    }
+    std::printf("  Live CInputSystem: vt_valid=%s vt_rva=0x%X hwnd=0x%llX matched=%s title=%s\n",
+                snap.input_telemetry.vtable_valid ? "YES" : "NO",
+                snap.input_telemetry.vtable_rva,
+                static_cast<unsigned long long>(snap.input_telemetry.attached_hwnd),
+                snap.input_telemetry.hwnd_matched ? "YES" : "NO",
+                snap.input_telemetry.window_title.c_str());
+
     std::printf("\nclient.dll Dynamic Globals:\n");
     for (const auto& g : snap.client.globals) {
         std::printf("  %-38s %s rva=0x%X (%s)\n",

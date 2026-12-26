@@ -5,6 +5,7 @@
 #include "core/rtti.hpp"
 #include "modules/client/client_dumper.hpp"
 #include "modules/client/client_telemetry.hpp"
+#include "modules/inputsystem/inputsystem_dumper.hpp"
 #include "schema/schema_dumper.hpp"
 
 #include <atomic>
@@ -36,8 +37,10 @@ private:
     std::optional<cs2::core::ModuleInfo> client_mod_;
     std::optional<cs2::core::ModuleInfo> schema_mod_;
     std::optional<cs2::core::ModuleInfo> tier0_mod_;
+    std::optional<cs2::core::ModuleInfo> inputsystem_mod_;
 
     cs2::modules::client::ClientDiscoveryResult client_discovery_;
+    cs2::modules::inputsystem::InputDiscoveryResult inputsystem_discovery_;
 
     mutable std::mutex snap_mutex_;
     mutable std::mutex core_mutex_;

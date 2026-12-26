@@ -9,6 +9,33 @@
 
 ---
 
+## DLL Auto-Dumper Progress (0% - 100%)
+
+**CS2-Bridge** maps each Counter-Strike 2 module incrementally from live memory (globals, `CreateInterface` singletons, RTTI vtables, and `SchemaSystem` classes).
+
+| DLL Module | Target Scope | Discovered / Supported | Progress | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`inputsystem.dll`** | `dwInputSystem`, `dwInputStackSystem`, `CreateInterface`, `HWND` validation | Globals `2/2`, Interfaces `2/2`, RTTI + HWND live check | `██████████` **100%** | Complete |
+| **`schemasystem.dll`** | `CSchemaSystem`, `TypeScope`, `CUtlTSHash` class/field reflection | Core reflection engine + `SchemaSystem_001` active (`586` client classes) | `████████░░` **85%** | Active Core |
+| **`client.dll`** | `14` globals, `16` input buttons, `9` interfaces, `SchemaSystem` fields | Globals `11/14`, Buttons `0/16`, Interfaces `9/9`, Schema `21/21` core fields | `███████░░░` **70%** | Active (Refining) |
+| **`tier0.dll`** | `ICvar` ConVar list, CommandLine, logging/platform exports | `ICvar` ConVar scanner active for `sensitivity`; full export dumper pending | `██░░░░░░░░` **15%** | Partial Helper |
+| **`matchmaking.dll`** | `dwGameTypes`, `GameTypes_001` interface | Module load + PE sections only | `░░░░░░░░░░` **0%** | Next Up |
+| **`engine2.dll`** | `dwBuildNumber`, `dwWindowWidth/Height`, `dwNetworkGameClient`, ticks, `signOnState` | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`soundsystem.dll`** | `dwSoundSystem`, `dwSoundSystem_engineViewData`, interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`networksystem.dll`** | `NetworkSystem` interfaces & netvar helpers | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`resourcesystem.dll`** | `ResourceSystem` interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`vphysics2.dll`** | `VPhysics2` interfaces & physics schema scope | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`panorama.dll`** | Panorama UI engine interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`rendersystemdx11.dll`** | DX11 device / swapchain / render interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`materialsystem2.dll`** | Material system interfaces & schema scope | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`scenesystem.dll`** | Scene system interfaces & world views | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`worldrenderer.dll`** | World renderer interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`animationsystem.dll`** | Animation system interfaces & schema scope | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`particles.dll`** | Particle system interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+| **`localize.dll`** | Localization interfaces | Module load + PE sections only | `░░░░░░░░░░` **0%** | Planned |
+
+---
+
 ## Documentation & Website
 
 Full interactive documentation, beginner's guide (offsets, byte patterns vs. live reflection), C++20 tutorials (Entity List, Player Loop, SteamID, `m_fFlags` bitmask reference, World-to-Screen, and deep dives into how our dynamic reflection systems work), and changelogs live on the dedicated **`Documentation`** branch and GitHub Pages:
@@ -41,6 +68,9 @@ Testing/
       client_dumper.hpp / .cpp  # client.dll dynamic globals, ViewMatrix, GlobalVars, ViewAngles
       client_extras.hpp / .cpp  # ConVar sensitivity, KeyButton_t scanner, CreateInterface
       client_telemetry.hpp/.cpp # Live LocalPawn, Controller, GameRules, Buttons polling
+    modules/inputsystem/
+      inputsystem_types.hpp     # InputSystem offsets, interfaces, and HWND telemetry structs
+      inputsystem_dumper.hpp/.cpp # inputsystem.dll dwInputSystem, dwInputStackSystem, live HWND
     app/
       bridge_state.hpp          # Thread-safe UI snapshot
       bridge_app.hpp / .cpp     # Background discovery & polling coordinator
@@ -48,6 +78,7 @@ Testing/
       theme.hpp / .cpp          # Dark translucent dev theme
       modules_window.hpp / .cpp # Core & full process DLL status
       client_window.hpp / .cpp  # Globals, Schema, Buttons, Interfaces, Live Telemetry
+      inputsystem_window.hpp/.cpp # inputsystem.dll Globals, Interfaces & HWND Verification
       schema_window.hpp / .cpp  # Interactive client.dll Schema Explorer
       log_window.hpp / .cpp     # Timestamped discovery log
       dashboard.hpp / .cpp      # Top control bar, overlay mode & opacity controls

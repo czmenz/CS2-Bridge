@@ -10,6 +10,7 @@ namespace cs2::ui {
 struct UiState {
     bool show_modules = true;
     bool show_client_globals = true;
+    bool show_inputsystem = true;
     bool show_local_pawn = true;
     bool show_schema_explorer = true;
     bool show_logs = true;

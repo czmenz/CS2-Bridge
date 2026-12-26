@@ -2,6 +2,7 @@
 
 #include "core/memory.hpp"
 #include "modules/client/client_types.hpp"
+#include "modules/inputsystem/inputsystem_types.hpp"
 #include "schema/schema_types.hpp"
 
 #include <cstdint>
@@ -35,6 +36,9 @@ struct BridgeSnapshot {
 
     cs2::modules::client::ClientDiscoveryResult client;
     cs2::modules::client::ClientTelemetry telemetry{};
+
+    cs2::modules::inputsystem::InputDiscoveryResult inputsystem;
+    cs2::modules::inputsystem::InputTelemetry input_telemetry{};
 
     std::vector<std::string> logs;
 };

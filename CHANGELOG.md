@@ -2,6 +2,15 @@
 
 All notable changes to **CS2-Bridge** (`Testing/` C++20 dynamic inspector & dumper) are documented in this file.
 
+## [0.4.0] - 2026-12-27
+
+### Added
+- `inputsystem.dll` module (`Testing/src/modules/inputsystem/`):
+  - Dynamic `CreateInterface` + MSVC RTTI discovery for `dwInputSystem` (`InputSystemVersion001`) and `dwInputStackSystem` (`InputStackSystemVersion001`).
+  - Dynamic `CInputSystem` attached `HWND` holder slot detection and live window verification.
+  - Dedicated `inputsystem.dll Inspector` ImGui window (`Testing/src/ui/inputsystem_window.cpp`) toggled from the Dashboard bar and `--cli` output.
+- `README.md`: Added 0% - 100% per-DLL Auto-Dumper Progress tracker across all 18 core CS2 DLLs.
+
 ## [0.3.2] - 2026-12-26
 
 ### Fixed
