@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>CS2-Bridge - Dynamic Reflection &amp; CS2 Systems Documentation</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+	<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+	<!-- Two-Column iOS / iPadOS Documentation Shell (Direct Entry, No Guided Splash Screen) -->
+	<div id="docsShell" class="app-shell">
+		<div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+		<aside id="sidebar" class="sidebar" aria-label="Documentation navigation">
+			<div class="sidebar-search-wrap">
+				<div class="ios-search-field" id="searchFieldBox">
+					<svg class="sf-icon search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+						<circle cx="8.75" cy="8.75" r="5.5" stroke="currentColor" stroke-width="1.6"/>
+						<path d="M13 13l3.75 3.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+					</svg>
+					<input id="searchInput" type="text" placeholder="Search docs, flags, tutorials" autocomplete="off" spellcheck="false" aria-label="Search documentation" />
+					<button id="searchClearBtn" class="search-clear hidden" type="button" aria-label="Clear search">
+						<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+							<circle cx="8" cy="8" r="6.5" fill="currentColor" fill-opacity="0.22"/>
+							<path d="M5.75 5.75l4.5 4.5M10.25 5.75l-4.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+						</svg>
+					</button>
+				</div>
+				<button id="searchCancelBtn" class="search-cancel" type="button">Cancel</button>
+			</div>
+
+			<div id="sidebarScroll" class="sidebar-scroll">
+				<div id="sidebarNavRoot"></div>
+			</div>
+
+			<div class="sidebar-footer">
+				<button id="themeToggleBtn" class="sidebar-util-btn" type="button" aria-label="Toggle theme">
+					<span id="themeIconWrap" class="util-icon"></span>
+					<span id="themeToggleLabel">Light Mode</span>
+				</button>
+				<a class="sidebar-util-btn" href="https://github.com/czmenz/CS2-Bridge" target="_blank" rel="noopener">
+					<svg class="sf-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+						<path d="M6.25 3.75h6v6M12 4l-7.5 7.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+					</svg>
+					<span>GitHub</span>
+				</a>
+			</div>
+		</aside>
+
+		<div id="contentColumn" class="content-column">
+			<header id="compactNavBar" class="compact-navbar">
+				<div class="compact-left">
+					<button id="mobileMenuBtn" class="ios-nav-btn mobile-only" type="button" aria-label="Open sidebar">
+						<svg class="sf-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+							<rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.5" stroke="currentColor" stroke-width="1.4"/>
+							<path d="M6.75 3.5v11" stroke="currentColor" stroke-width="1.4"/>
+						</svg>
+						<span>Menu</span>
+					</button>
+					<span id="compactBreadcrumb" class="compact-breadcrumb"></span>
+				</div>
+
+				<div class="compact-center">
+					<nav id="topSegments" class="top-segments" aria-label="Documentation sections"></nav>
+					<div id="compactTitle" class="compact-title">CS2-Bridge Docs</div>
+				</div>
+
+				<div class="compact-right">
+					<a class="ios-pill-btn ios-pill-tint" href="https://github.com/czmenz/CS2-Bridge/tree/main/Testing" target="_blank" rel="noopener">
+						<svg class="sf-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+							<path d="M6.25 3.75h6v6M12 4l-7.5 7.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+						</svg>
+						<span>Open Testing Source</span>
+					</a>
+				</div>
+			</header>
+
+			<main id="docMain" class="doc-main">
+				<div class="doc-inner">
+					<div id="largeTitleHeader" class="large-title-wrap">
+						<div id="pageEyebrow" class="page-eyebrow"></div>
+						<h1 id="largeTitle" class="large-title">Overview</h1>
+					</div>
+					<div id="pageBody" class="page-body"></div>
+				</div>
+			</main>
+		</div>
+	</div>
+
+	<div id="toast" class="ios-toast" role="status" aria-live="polite"></div>
+
+	<script src="data/docs.js"></script>
+	<script src="app.js"></script>
+</body>
+</html>
