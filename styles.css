@@ -1544,7 +1544,8 @@ code {
 	border-radius: var(--radius-lg);
 	background: var(--bg-card);
 	border: 1px solid var(--border);
-	overflow: hidden;
+	overflow-x: auto;
+	overflow-y: hidden;
 	margin: 12px 0 24px;
 }
 .data-table {
@@ -1560,6 +1561,7 @@ code {
 	color: var(--text-tertiary);
 	border-bottom: 1px solid var(--separator);
 	background: var(--bg-card-elevated);
+	white-space: nowrap;
 }
 .data-table td {
 	padding: 14px 18px;
@@ -1575,4 +1577,20 @@ code {
 	color: var(--text-primary);
 	font-family: var(--font-mono);
 	font-size: 12.5px;
+}
+.data-table td > code {
+	display: inline-block;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+.data-table td code.lookup-copy {
+	white-space: normal;
+	word-break: break-word;
+}
+.ref-table td:nth-child(1),
+.ref-table td:nth-child(2),
+.ref-table td:nth-child(3),
+.ref-table td:nth-child(4) {
+	white-space: nowrap;
+	width: 1%;
 }

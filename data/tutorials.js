@@ -567,3 +567,4 @@ bool jump_pressed = (state == 257 || state == 65537 || state == 0x01000101 || (s
 		}
 	);
 })();
+

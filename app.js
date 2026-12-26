@@ -460,7 +460,7 @@
 				const items = block.items || [];
 				refTablePayloads.push(items);
 				html += `<div class="data-table-wrap" data-ref-table="${tblIdx}">
-					<table class="data-table">
+					<table class="data-table ref-table">
 						<thead>
 							<tr>
 								<th>Name</th>
@@ -480,7 +480,7 @@
 				</div>
 				<div class="lookup-meta" id="lookupMeta"></div>
 				<div class="data-table-wrap">
-					<table class="data-table">
+					<table class="data-table ref-table">
 						<thead>
 							<tr>
 								<th>Name</th>
