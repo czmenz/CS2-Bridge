@@ -1,4 +1,7 @@
 #include "ui/menu.hpp"
+#include "core/crash_handler.hpp"
+#include "core/profiler.hpp"
+#include "features/combat/aimbot.hpp"
 #include "hooks/hooks.hpp"
 #include "sdk/sdk.hpp"
 
@@ -194,6 +197,7 @@ void init_style() {
 
 void render_menu() {
     if (!g_cfg.menu_open) return;
+    CS2_PROFILE_SCOPE("Menu::render");
 
     ImGui::SetNextWindowSize(ImVec2(680, 520), ImGuiCond_FirstUseEver);
     char title[64]{};
@@ -212,6 +216,23 @@ void render_menu() {
                                ht.create_move_per_sec);
             ImGui::Separator();
         }
+        if (const uint64_t rec_cnt = core::CrashHandler::recovered_count(); rec_cnt > 0) {
+            const std::string summary = core::CrashHandler::last_recovered_summary();
+            ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.25f, 1.0f),
+                               "Recovered SEH Faults (%llu): %s",
+                               static_cast<unsigned long long>(rec_cnt),
+                               summary.c_str());
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Copy Crash Log")) {
+                std::string rep = core::CrashHandler::last_recovered_report();
+                if (!rep.empty()) ImGui::SetClipboardText(rep.c_str());
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Clear")) {
+                core::CrashHandler::clear_recovered();
+            }
+            ImGui::Separator();
+        }
         if (ImGui::BeginTabBar("##MainTabs")) {
             if (ImGui::BeginTabItem("Combat")) {
                 ImGui::Dummy(ImVec2(0, 4));
@@ -221,13 +242,61 @@ void render_menu() {
                     ImGui::Checkbox("Enable Aimbot", &g_cfg.aimbot_enabled);
                     ImGui::Checkbox("Team Check (Enemies Only)", &g_cfg.aimbot_team_check);
                     ImGui::Checkbox("Draw FOV Circle", &g_cfg.aimbot_draw_fov);
+                    ImGui::Checkbox("Recoil Control (RCS)", &g_cfg.aimbot_rcs);
+                    ImGui::Checkbox("Silent Aim (CUserCmd PB)", &g_cfg.aimbot_silent);
                     ImGui::Dummy(ImVec2(0, 4));
                     static const char* kKeyModes[] = { "Mouse5 (X2)", "Left Mouse", "Alt", "Always On" };
                     ImGui::Combo("Aim Key", &g_cfg.aimbot_key_mode, kKeyModes, IM_ARRAYSIZE(kKeyModes));
-                    static const char* kBones[] = { "Head", "Chest" };
-                    ImGui::Combo("Target Bone", &g_cfg.aimbot_bone, kBones, IM_ARRAYSIZE(kBones));
+                    static const char* kBones[] = {
+                        "Head (Hitbox::Head)",
+                        "Neck (Hitbox::Neck)",
+                        "Chest (Hitbox::Chest)",
+                        "Stomach (Hitbox::Stomach)",
+                        "Pelvis (Hitbox::Pelvis)",
+                        "Best Damage (Auto Hitscan)",
+                    };
+                    ImGui::Combo("Target Hitbox", &g_cfg.aimbot_bone, kBones, IM_ARRAYSIZE(kBones));
+                    if (g_cfg.aimbot_bone == 5) {
+                        ImGui::SliderFloat("Min Damage (HP)", &g_cfg.aimbot_min_damage, 0.0f, 100.0f,
+                                           g_cfg.aimbot_min_damage < 1.0f ? "Auto Max" : "%.0f HP");
+                    }
                     ImGui::SliderFloat("FOV (deg)", &g_cfg.aimbot_fov, 1.0f, 30.0f, "%.1f");
                     ImGui::SliderFloat("Smooth", &g_cfg.aimbot_smooth, 1.0f, 20.0f, "%.1f");
+
+                    ImGui::Dummy(ImVec2(0, 8));
+                    ImGui::Separator();
+                    const auto snap = sdk::EntityCache::snapshot();
+                    if (snap.has_local_weapon) {
+                        const auto& w = snap.local_weapon;
+                        ImGui::TextColored(ImVec4(0.24f, 0.81f, 0.56f, 1.0f),
+                                           "Active Weapon: %s (ID=%u)", w.name.c_str(), w.id);
+                        ImGui::Text("Base=%d | Head=%.0f/%.0f | Chest=%.0f/%.0f | Stomach=%.0f/%.0f | Legs=%.0f | Armor=%.0f%%",
+                                    w.damage,
+                                    w.head_damage(false), w.head_damage(true),
+                                    w.chest_damage(false), w.chest_damage(true),
+                                    w.stomach_damage(false), w.stomach_damage(true),
+                                    w.leg_damage(),
+                                    w.armor_penetration_pct);
+                    } else {
+                        ImGui::TextDisabled("Active Weapon: <in menu or none>");
+                    }
+                    int valid_bone_targets = 0;
+                    for (const auto& pl : snap.players) {
+                        if (pl.alive && !pl.dormant && pl.has_bones &&
+                            (!g_cfg.aimbot_team_check || snap.local_team == 0 || pl.team != snap.local_team)) {
+                            ++valid_bone_targets;
+                        }
+                    }
+                    const auto adbg = features::combat::get_aimbot_debug();
+                    ImGui::TextDisabled("Targets: %zu cached | %d valid w/ bones | ViewAngles: %s | CmdPB: %s",
+                                        snap.players.size(),
+                                        valid_bone_targets,
+                                        sdk::Offsets::client_dll::dwViewAngles ? "OK" : "MISS",
+                                        sdk::Offsets::CUserCmdLayout::cmd_pb && sdk::Offsets::CUserCmdLayout::base_pb ? "OK" : "MISS");
+                    ImGui::TextDisabled("Aimbot State: %s (minFOV=%.1f deg, CUserCmd=%s)",
+                                        adbg.status,
+                                        adbg.min_fov_seen < 900.0f ? adbg.min_fov_seen : 0.0f,
+                                        adbg.cmd_ok ? "OK" : "WAIT");
                 }
                 ImGui::EndChild();
                 ImGui::EndTabItem();
@@ -301,6 +370,43 @@ void render_menu() {
                     ImGui::Checkbox("Bunnyhop (Hold Space)", &g_cfg.bhop_enabled);
                     ImGui::Checkbox("No Flash", &g_cfg.no_flash_enabled);
                     ImGui::Checkbox("Show FPS & Tick HUD", &g_cfg.watermark_hud);
+
+                    ImGui::Dummy(ImVec2(0, 12));
+                    ImGui::TextColored(ImVec4(0.36f, 0.55f, 1.00f, 1.0f), "Local Console & Chat SDK");
+                    ImGui::Separator();
+
+                    static char s_test_text[256] = "Hello from CS2-Bridge InternalBase!";
+                    static std::string s_test_feedback;
+                    ImGui::SetNextItemWidth(-1.0f);
+                    ImGui::InputText("##SdkTestMsg", s_test_text, sizeof(s_test_text));
+
+                    ImGui::TextDisabled("Console: %s   |   Local Chat: %s (visible in-match)",
+                                        sdk::Console::is_ready() ? "OK" : "MISS",
+                                        sdk::Chat::is_ready() ? "OK" : "MISS");
+
+                    if (ImGui::Button("Console::msg")) {
+                        bool ok = sdk::Console::msg("%s", s_test_text);
+                        s_test_feedback = ok ? "Sent prefixed message to CS2 console." : "Console SDK unavailable.";
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Console::msgRaw")) {
+                        bool ok = sdk::Console::msgRaw("%s", s_test_text);
+                        s_test_feedback = ok ? "Sent raw message to CS2 console." : "Console SDK unavailable.";
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Chat::msg")) {
+                        bool ok = sdk::Chat::msg("%s", s_test_text);
+                        s_test_feedback = ok ? "Queued prefixed local HUD chat message." : "Chat SDK unresolved (patterns missing).";
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Chat::msgRaw")) {
+                        bool ok = sdk::Chat::msgRaw("%s", s_test_text);
+                        s_test_feedback = ok ? "Queued raw local HUD chat message." : "Chat SDK unresolved (patterns missing).";
+                    }
+
+                    if (!s_test_feedback.empty()) {
+                        ImGui::TextColored(ImVec4(0.24f, 0.81f, 0.56f, 1.0f), "%s", s_test_feedback.c_str());
+                    }
                 }
                 ImGui::EndChild();
                 ImGui::EndTabItem();
@@ -361,9 +467,33 @@ void render_menu() {
                             static_cast<unsigned long long>(sdk::Offsets::CViewSetup::m_nAspectFlags),
                             static_cast<unsigned long long>(sdk::Offsets::CViewSetup::m_vecOrigin));
                 status_line("Offsets", sdk::Offsets::client_dll::dwEntityList != 0,
-                            "ViewMatrix=0x%p  ViewAngles=0x%p",
+                            "ViewMatrix=0x%p  ViewAngles=0x%p  CmdMgr=0x%p",
                             reinterpret_cast<void*>(sdk::Offsets::client_dll::dwViewMatrix),
-                            reinterpret_cast<void*>(sdk::Offsets::client_dll::dwViewAngles));
+                            reinterpret_cast<void*>(sdk::Offsets::client_dll::dwViewAngles),
+                            reinterpret_cast<void*>(sdk::Offsets::client_dll::dwCmdManager));
+                status_line("GameEvents", ht.fire_event_hooked && sdk::Offsets::client_dll::dwGameEventManager != 0,
+                            "Mgr=0x%p  Events=%llu  Smokes=%zu  Infernos=%zu",
+                            sdk::CGameEventManager::Instance(),
+                            static_cast<unsigned long long>(sdk::Events::total_count()),
+                            sdk::Events::active_smokes().size(),
+                            sdk::Events::active_infernos().size());
+                status_line("SwapChainDX11", sdk::CSwapChainDX11::SwapChain() != nullptr,
+                            "%ux%u  DXGI=0x%p  EngineOff=0x%X",
+                            sdk::CSwapChainDX11::Width(),
+                            sdk::CSwapChainDX11::Height(),
+                            sdk::CSwapChainDX11::SwapChain(),
+                            sdk::CSwapChainDX11::EngineLayout().off_dxgi_swapchain);
+                status_line("EntityCache", sdk::CGameEntitySystem::Instance() != nullptr,
+                            "%zu cached players", sdk::EntityCache::player_count());
+                status_line("HitboxDB", sdk::HitboxDB::hitgroup_count() > 0,
+                            "%zu hitgroups  |  %zu hitboxes  (stomach=%.2fx, leg=%.2fx)",
+                            sdk::HitboxDB::hitgroup_count(),
+                            sdk::HitboxDB::hitbox_count(),
+                            sdk::HitboxDB::stomach_multiplier(),
+                            sdk::HitboxDB::leg_multiplier());
+                status_line("WeaponDB", sdk::WeaponDB::weapon_count() > 0,
+                            "%zu weapon VData entries", sdk::WeaponDB::weapon_count());
+                status_line("Top Hotspot", true, "%s", core::Profiler::hotspot_summary().c_str());
 
                 ImGui::Separator();
 
@@ -399,6 +529,68 @@ void render_menu() {
                 ImGui::EndTabItem();
             }
 
+            if (ImGui::BeginTabItem("Events")) {
+                ImGui::Dummy(ImVec2(0, 4));
+                const auto smokes = sdk::Events::active_smokes();
+                const auto infernos = sdk::Events::active_infernos();
+                if (ImGui::Button("Clear Log")) {
+                    sdk::Events::init();
+                }
+                ImGui::SameLine();
+                static int s_event_filter = 0; // 0=All, 1=Custom Only, 2=Combat, 3=Utility/Bomb/Round
+                static const char* kFilterModes[] = { "All Events", "Custom Only (weapon_shoot, local_kill...)", "Combat", "Utility / Bomb / Round" };
+                ImGui::SetNextItemWidth(260.0f);
+                ImGui::Combo("Filter", &s_event_filter, kFilterModes, IM_ARRAYSIZE(kFilterModes));
+                ImGui::SameLine();
+                ImGui::TextDisabled("Total: %llu | Smokes: %zu | Infernos: %zu",
+                                    static_cast<unsigned long long>(sdk::Events::total_count()),
+                                    smokes.size(),
+                                    infernos.size());
+
+                const auto evs = sdk::Events::recent(150);
+                if (ImGui::BeginTable("##EventsTable", 4,
+                                      ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
+                                      ImVec2(0, -4.0f))) {
+                    ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 44.0f);
+                    ImGui::TableSetupColumn("Event Name", ImGuiTableColumnFlags_WidthFixed, 170.0f);
+                    ImGui::TableSetupColumn("Source", ImGuiTableColumnFlags_WidthFixed, 95.0f);
+                    ImGui::TableSetupColumn("Details");
+                    ImGui::TableHeadersRow();
+
+                    for (auto it = evs.rbegin(); it != evs.rend(); ++it) {
+                        const auto& ev = *it;
+                        if (s_event_filter == 1 && !ev.is_custom) continue;
+                        if (s_event_filter == 2 &&
+                            ev.name != "weapon_fire" && ev.name != "bullet_impact" &&
+                            ev.name != "weapon_shoot" && ev.name != "player_hurt" &&
+                            ev.name != "player_death" && ev.name != "local_kill" &&
+                            ev.name != "local_damage_dealt" && ev.name != "local_taken_damage" &&
+                            ev.name != "player_blind" && ev.name != "weapon_reload" &&
+                            ev.name != "weapon_zoom") {
+                            continue;
+                        }
+                        if (s_event_filter == 3 &&
+                            ev.name.rfind("bomb_", 0) != 0 &&
+                            ev.name.rfind("round_", 0) != 0 &&
+                            ev.name.rfind("grenade_", 0) != 0 &&
+                            ev.name.rfind("inferno_", 0) != 0 &&
+                            ev.name.rfind("smoke_", 0) != 0) {
+                            continue;
+                        }
+
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn(); ImGui::Text("%llu", static_cast<unsigned long long>(ev.id));
+                        ImGui::TableNextColumn();
+                        ImVec4 col = ev.is_custom ? ImVec4(0.36f, 0.78f, 1.00f, 1.0f) : ImVec4(0.24f, 0.81f, 0.56f, 1.0f);
+                        ImGui::TextColored(col, "%s", ev.name.c_str());
+                        ImGui::TableNextColumn(); ImGui::TextDisabled("%s", ev.source.c_str());
+                        ImGui::TableNextColumn(); ImGui::TextUnformatted(ev.summary.c_str());
+                    }
+                    ImGui::EndTable();
+                }
+                ImGui::EndTabItem();
+            }
+
             if (ImGui::BeginTabItem("Modules & Patterns")) {
                 ImGui::Dummy(ImVec2(0, 4));
                 ImGui::Text("Loaded CS2 Modules: %zu / %zu   |   Patterns: %zu",
@@ -423,6 +615,161 @@ void render_menu() {
                     }
                 }
                 ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("Structs DB")) {
+                ImGui::Dummy(ImVec2(0, 4));
+                if (ImGui::Button("Refresh Hitbox & Weapon IDs")) {
+                    sdk::HitboxDB::init();
+                    if (auto* lp = sdk::CGameEntitySystem::GetLocalPlayerPawn()) {
+                        sdk::HitboxDB::refresh_from_pawn(lp);
+                    }
+                    if (sdk::WeaponDB::weapon_count() == 0) {
+                        sdk::WeaponDB::init();
+                    }
+                    sdk::WeaponDB::refresh_ids();
+                }
+                ImGui::SameLine();
+                ImGui::TextDisabled("Weapons: %zu | HitGroups: %zu | HitBoxes: %zu",
+                                    sdk::WeaponDB::weapon_count(),
+                                    sdk::HitboxDB::hitgroup_count(),
+                                    sdk::HitboxDB::hitbox_count());
+
+                if (ImGui::BeginTabBar("##StructsSubTabs")) {
+                    if (ImGui::BeginTabItem("Weapons")) {
+                        if (ImGui::BeginTable("##WeaponTable", 10,
+                                              ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
+                                              ImVec2(0, -4.0f))) {
+                            ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 36.0f);
+                            ImGui::TableSetupColumn("Weapon");
+                            ImGui::TableSetupColumn("Base", ImGuiTableColumnFlags_WidthFixed, 40.0f);
+                            ImGui::TableSetupColumn("Head", ImGuiTableColumnFlags_WidthFixed, 68.0f);
+                            ImGui::TableSetupColumn("Chest", ImGuiTableColumnFlags_WidthFixed, 64.0f);
+                            ImGui::TableSetupColumn("Stom", ImGuiTableColumnFlags_WidthFixed, 64.0f);
+                            ImGui::TableSetupColumn("Arm", ImGuiTableColumnFlags_WidthFixed, 60.0f);
+                            ImGui::TableSetupColumn("Legs", ImGuiTableColumnFlags_WidthFixed, 44.0f);
+                            ImGui::TableSetupColumn("Armor%", ImGuiTableColumnFlags_WidthFixed, 54.0f);
+                            ImGui::TableSetupColumn("Bullets / Spread");
+                            ImGui::TableHeadersRow();
+
+                            for (const auto& w : sdk::WeaponDB::weapons()) {
+                                if (w.damage <= 0) continue;
+                                ImGui::TableNextRow();
+                                ImGui::TableNextColumn(); ImGui::Text("%u", w.id);
+                                ImGui::TableNextColumn(); ImGui::TextUnformatted(w.name.c_str());
+                                ImGui::TableNextColumn(); ImGui::Text("%d", w.damage);
+                                ImGui::TableNextColumn();
+                                ImGui::Text("%.0f / %.0f", w.head_damage(false), w.head_damage(true));
+                                ImGui::TableNextColumn();
+                                ImGui::Text("%.0f / %.0f", w.chest_damage(false), w.chest_damage(true));
+                                ImGui::TableNextColumn();
+                                ImGui::Text("%.0f / %.0f", w.stomach_damage(false), w.stomach_damage(true));
+                                ImGui::TableNextColumn();
+                                ImGui::Text("%.0f / %.0f", w.arm_damage(false), w.arm_damage(true));
+                                ImGui::TableNextColumn();
+                                ImGui::Text("%.0f", w.leg_damage());
+                                ImGui::TableNextColumn();
+                                ImGui::Text("%.0f%%", w.armor_penetration_pct);
+                                ImGui::TableNextColumn();
+                                ImGui::Text("%dx | %.5f", w.num_bullets, w.spread);
+                            }
+                            ImGui::EndTable();
+                        }
+                        ImGui::EndTabItem();
+                    }
+
+                    if (ImGui::BeginTabItem("HitGroups & HitBoxes")) {
+                        if (ImGui::BeginTable("##HitGroupTable", 5,
+                                              ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg,
+                                              ImVec2(0, 170.0f))) {
+                            ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, 36.0f);
+                            ImGui::TableSetupColumn("HitGroup");
+                            ImGui::TableSetupColumn("Mult", ImGuiTableColumnFlags_WidthFixed, 76.0f);
+                            ImGui::TableSetupColumn("Vest", ImGuiTableColumnFlags_WidthFixed, 48.0f);
+                            ImGui::TableSetupColumn("Helmet", ImGuiTableColumnFlags_WidthFixed, 56.0f);
+                            ImGui::TableHeadersRow();
+                            for (const auto& hg : sdk::HitboxDB::hitgroups()) {
+                                ImGui::TableNextRow();
+                                ImGui::TableNextColumn(); ImGui::Text("%d", hg.id);
+                                ImGui::TableNextColumn(); ImGui::TextUnformatted(hg.name.c_str());
+                                ImGui::TableNextColumn();
+                                if (hg.uses_headshot_multiplier) ImGui::TextUnformatted("WeaponHS");
+                                else ImGui::Text("%.2fx", hg.base_multiplier);
+                                ImGui::TableNextColumn(); ImGui::TextUnformatted(hg.vest_armored ? "YES" : "NO");
+                                ImGui::TableNextColumn(); ImGui::TextUnformatted(hg.helmet_armored ? "YES" : "NO");
+                            }
+                            ImGui::EndTable();
+                        }
+                        ImGui::Dummy(ImVec2(0, 4));
+                        if (ImGui::BeginTable("##HitboxTable", 6,
+                                              ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
+                                              ImVec2(0, -4.0f))) {
+                            ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 32.0f);
+                            ImGui::TableSetupColumn("Hitbox");
+                            ImGui::TableSetupColumn("Bone");
+                            ImGui::TableSetupColumn("HitGroup");
+                            ImGui::TableSetupColumn("Mult", ImGuiTableColumnFlags_WidthFixed, 68.0f);
+                            ImGui::TableSetupColumn("Radius", ImGuiTableColumnFlags_WidthFixed, 56.0f);
+                            ImGui::TableHeadersRow();
+                            for (const auto& hb : sdk::HitboxDB::hitboxes()) {
+                                ImGui::TableNextRow();
+                                ImGui::TableNextColumn(); ImGui::Text("%d", hb.index);
+                                ImGui::TableNextColumn(); ImGui::TextUnformatted(hb.name.c_str());
+                                ImGui::TableNextColumn(); ImGui::TextUnformatted(hb.bone_name.c_str());
+                                ImGui::TableNextColumn(); ImGui::TextUnformatted(hb.hitgroup_name.c_str());
+                                ImGui::TableNextColumn();
+                                if (hb.uses_headshot_multiplier) ImGui::TextUnformatted("WeaponHS");
+                                else ImGui::Text("%.2fx", hb.multiplier);
+                                ImGui::TableNextColumn(); ImGui::Text("%.2f", hb.radius);
+                            }
+                            ImGui::EndTable();
+                        }
+                        ImGui::EndTabItem();
+                    }
+
+                    ImGui::EndTabBar();
+                }
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("Profiler")) {
+                ImGui::Dummy(ImVec2(0, 4));
+                if (ImGui::Button("Reset Peaks")) {
+                    core::Profiler::reset_peaks();
+                }
+                ImGui::SameLine();
+                ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.25f, 1.0f), "Top Bottleneck: %s",
+                                   core::Profiler::hotspot_summary().c_str());
+
+                const auto samples = core::Profiler::snapshot();
+                if (ImGui::BeginTable("##ProfilerTable", 6,
+                                      ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
+                                      ImVec2(0, -4.0f))) {
+                    ImGui::TableSetupColumn("Scope");
+                    ImGui::TableSetupColumn("Last (ms)", ImGuiTableColumnFlags_WidthFixed, 76.0f);
+                    ImGui::TableSetupColumn("Avg (ms)", ImGuiTableColumnFlags_WidthFixed, 72.0f);
+                    ImGui::TableSetupColumn("Max (ms)", ImGuiTableColumnFlags_WidthFixed, 72.0f);
+                    ImGui::TableSetupColumn("Budget ms/s", ImGuiTableColumnFlags_WidthFixed, 86.0f);
+                    ImGui::TableSetupColumn("Calls/s", ImGuiTableColumnFlags_WidthFixed, 64.0f);
+                    ImGui::TableHeadersRow();
+
+                    for (const auto& s : samples) {
+                        ImGui::TableNextRow();
+                        ImVec4 col = s.budget_ms_per_sec > 150.0 || s.avg_ms > 4.0
+                            ? ImVec4(0.92f, 0.34f, 0.34f, 1.0f)
+                            : (s.budget_ms_per_sec > 40.0 || s.avg_ms > 1.5
+                                   ? ImVec4(0.95f, 0.72f, 0.25f, 1.0f)
+                                   : ImVec4(0.24f, 0.81f, 0.56f, 1.0f));
+                        ImGui::TableNextColumn(); ImGui::TextColored(col, "%s", s.name.c_str());
+                        ImGui::TableNextColumn(); ImGui::Text("%.3f", s.last_ms);
+                        ImGui::TableNextColumn(); ImGui::Text("%.3f", s.avg_ms);
+                        ImGui::TableNextColumn(); ImGui::Text("%.3f", s.max_ms);
+                        ImGui::TableNextColumn(); ImGui::TextColored(col, "%.1f", s.budget_ms_per_sec);
+                        ImGui::TableNextColumn(); ImGui::Text("%u", s.calls_per_sec);
+                    }
+                    ImGui::EndTable();
+                }
                 ImGui::EndTabItem();
             }
 

@@ -5,6 +5,7 @@
 
 namespace cs2::internal::sdk {
 class CViewSetup;
+class CUserCmd;
 }
 
 namespace cs2::internal::hooks {
@@ -22,6 +23,7 @@ struct HookTelemetry {
     bool create_move_hooked = false;
     bool calc_view_hooked = false;
     bool override_view_hooked = false;
+    bool fire_event_hooked = false;
 };
 
 using PresentCallback = std::function<void()>;
@@ -31,12 +33,13 @@ using OverrideViewCallback = std::function<void(sdk::CViewSetup* setup)>;
 using CalcViewCallback = std::function<void(sdk::CViewSetup* setup, bool post_call)>;
 
 void onPresent(PresentCallback cb);
-void onCreateMove(CreateMoveCallback cb);
+void onCreateMove(CreateMoveCallback cb, bool post_call = false);
 void onFrameStageNotify(FrameStageCallback cb);
 void onOverrideView(OverrideViewCallback cb);
 void onCalcView(CalcViewCallback cb);
 
 HookTelemetry get_telemetry();
+sdk::CUserCmd* current_user_cmd();
 
 bool init_present();
 bool init_engine_hooks();

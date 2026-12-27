@@ -30,8 +30,9 @@ void run_bhop() {
         return;
     }
 
-    auto* local_pawn = sdk::CGameEntitySystem::GetLocalPlayerPawn();
-    if (!local_pawn || !local_pawn->IsAlive()) return;
+    const auto snap = sdk::EntityCache::snapshot();
+    auto* local_pawn = snap.local_pawn;
+    if (!local_pawn || !snap.local_alive) return;
 
     const bool on_ground = (local_pawn->GetFlags() & 1u) != 0;
     sdk::Input::SetJump(on_ground);
@@ -41,8 +42,9 @@ void run_bhop() {
 void run_no_flash() {
     if (!ui::g_cfg.no_flash_enabled) return;
 
-    auto* local_pawn = sdk::CGameEntitySystem::GetLocalPlayerPawn();
-    if (!local_pawn || !local_pawn->IsAlive()) return;
+    const auto snap = sdk::EntityCache::snapshot();
+    auto* local_pawn = snap.local_pawn;
+    if (!local_pawn || !snap.local_alive) return;
 
     if (local_pawn->GetFlashDuration() > 0.0f) {
         local_pawn->SetFlashDuration(0.0f);

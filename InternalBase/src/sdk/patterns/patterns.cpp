@@ -119,33 +119,41 @@ uintptr_t find_viewmodel_clamp_via_cvar(const char* mod_name, const char* cvar_n
     return 0;
 }
 
-uintptr_t resolve_spec(const PatternSpec& spec, std::string& out_source, std::string& out_err) {
+uintptr_t resolve_spec(
+    const PatternSpec& spec,
+    const std::vector<VTableScanner::XrefMatch>* pre_xrefs,
+    std::string& out_source,
+    std::string& out_err) {
     switch (spec.method) {
     case ResolveMethod::StringXref: {
-        auto xrefs = VTableScanner::find_string_xref_functions(spec.module, spec.needle, spec.exact_str);
+        std::vector<VTableScanner::XrefMatch> local;
+        const auto& xrefs = pre_xrefs ? *pre_xrefs : (local = VTableScanner::find_string_xrefs_batch(spec.module, {{spec.needle, spec.exact_str}})[0]);
         if (!xrefs.empty()) {
             out_source = std::string("String XREF ('") + spec.needle + "')";
-            return xrefs.front();
+            return xrefs.front().fn_entry;
         }
         out_err = std::string("String XREF '") + spec.needle + "' not found in " + spec.module;
         return 0;
     }
 
     case ResolveMethod::VTableCallGraphXref: {
-        auto xrefs = VTableScanner::find_string_xref_functions(spec.module, spec.needle, spec.exact_str);
+        std::vector<VTableScanner::XrefMatch> local;
+        const auto& xrefs = pre_xrefs ? *pre_xrefs : (local = VTableScanner::find_string_xrefs_batch(spec.module, {{spec.needle, spec.exact_str}})[0]);
         if (xrefs.empty()) {
             out_err = std::string("String XREF '") + spec.needle + "' not found in " + spec.module;
             return 0;
         }
         uintptr_t vt = VTableScanner::find_largest_vtable(spec.module, spec.rtti_or_iface, 48);
-        if (vt) {
-            if (uintptr_t slot = VTableScanner::find_slot_calling_any(vt, 48, spec.module, xrefs)) {
-                out_source = std::string("RTTI ") + spec.rtti_or_iface + " VTable + '" + spec.needle + "' XREF";
-                return slot;
-            }
+        if (!vt) {
+            out_err = std::string("RTTI vtable '") + spec.rtti_or_iface + "' not found";
+            return 0;
         }
-        out_source = std::string("String XREF ('") + spec.needle + "')";
-        return xrefs.front();
+        if (uintptr_t slot = VTableScanner::find_slot_for_xrefs(vt, 48, spec.module, xrefs)) {
+            out_source = std::string("RTTI ") + spec.rtti_or_iface + " VTable + '" + spec.needle + "' XREF";
+            return slot;
+        }
+        out_err = std::string("XREF '") + spec.needle + "' did not match any slot in " + spec.rtti_or_iface;
+        return 0;
     }
 
     case ResolveMethod::VTableStringRef: {
@@ -196,6 +204,24 @@ uintptr_t resolve_spec(const PatternSpec& spec, std::string& out_source, std::st
         return 0;
     }
 
+    case ResolveMethod::VTableSlotAfter: {
+        uintptr_t sibling = spec.sibling_addr ? *spec.sibling_addr : 0;
+        if (!sibling) {
+            out_err = std::string("Sibling target '") + spec.needle + "' unresolved";
+            return 0;
+        }
+        uintptr_t vt = VTableScanner::find_largest_vtable(spec.module, spec.rtti_or_iface, 48);
+        size_t n = VTableScanner::count_vtable_slots(vt, 48);
+        for (size_t i = 0; i + 1 < n; ++i) {
+            if (VTableScanner::get_slot_from_vtable(vt, i) == sibling) {
+                out_source = std::string("RTTI ") + spec.rtti_or_iface + " VTable slot after " + spec.needle;
+                return VTableScanner::get_slot_from_vtable(vt, i + 1);
+            }
+        }
+        out_err = std::string("Slot after ") + spec.needle + " not found in " + spec.rtti_or_iface;
+        return 0;
+    }
+
     case ResolveMethod::ViewmodelClampFromCvar: {
         uintptr_t fn = find_viewmodel_clamp_via_cvar(spec.module, spec.needle);
         if (fn) {
@@ -203,6 +229,87 @@ uintptr_t resolve_spec(const PatternSpec& spec, std::string& out_source, std::st
             return fn;
         }
         out_err = std::string("Viewmodel clamp callee via '") + spec.needle + "' not found";
+        return 0;
+    }
+
+    case ResolveMethod::HudElementFromChatXref:
+    case ResolveMethod::HudChatPrintFromXref:
+    case ResolveMethod::HudChatPrintfFromXref: {
+        std::vector<VTableScanner::XrefMatch> local;
+        const auto& xrefs = pre_xrefs ? *pre_xrefs : (local = VTableScanner::find_string_xrefs_batch(spec.module, {{spec.needle, spec.exact_str}})[0]);
+        auto mr = core::get_module_range(spec.module);
+        if (xrefs.empty() || !mr) {
+            out_err = std::string("String XREF '") + spec.needle + "' not found in " + spec.module;
+            return 0;
+        }
+        auto in_module = [&](uintptr_t addr) {
+            return addr >= mr->base && addr < mr->base + mr->size;
+        };
+
+        auto callee_has_bytes = [&](uintptr_t fn, size_t max_scan, const uint8_t* pat, size_t plen) {
+            if (!fn || IsBadReadPtr(reinterpret_cast<const void*>(fn), max_scan)) return false;
+            const auto* fb = reinterpret_cast<const uint8_t*>(fn);
+            for (size_t i = 0; i + plen <= max_scan; ++i) {
+                if (std::memcmp(fb + i, pat, plen) == 0) return true;
+            }
+            return false;
+        };
+
+        for (const auto& xm : xrefs) {
+            if (!xm.insn_addr || IsBadReadPtr(reinterpret_cast<const void*>(xm.insn_addr), 64)) continue;
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(xm.insn_addr);
+            // Expect lea rcx, ["CCSGO_HudChat"] (7 bytes) immediately followed by E8 rel32 (FindHudElement)
+            if (p[7] != 0xE8) continue;
+            int32_t d1 = 0;
+            std::memcpy(&d1, p + 8, 4);
+            uintptr_t find_hud = (xm.insn_addr + 12) + static_cast<intptr_t>(d1);
+            if (!in_module(find_hud)) continue;
+
+            // Validate Panorama HudChat pointer adjust: 48 8D 48 E0 (lea rcx, [rax - 0x20])
+            size_t lea_off = 0;
+            for (size_t k = 12; k + 4 <= 44; ++k) {
+                if (p[k] == 0x48 && p[k + 1] == 0x8D && p[k + 2] == 0x48 && p[k + 3] == 0xE0) {
+                    lea_off = k;
+                    break;
+                }
+            }
+            if (!lea_off) continue;
+
+            // Locate CALL E8 following lea rcx, [rax - 0x20] and validate it is CCSGO_HudChat::Print
+            // (checks max chat buffer 0x2800 and sets CLabel HTML flag r8d = 3)
+            constexpr uint8_t kBufMax2800[] = { 0x00, 0x28, 0x00, 0x00 };
+            constexpr uint8_t kSetTextHtmlFlag[] = { 0x41, 0xB8, 0x03, 0x00, 0x00, 0x00 };
+            uintptr_t chat_print = 0;
+            for (size_t k = lea_off + 4; k + 5 <= std::min<size_t>(60, lea_off + 32); ++k) {
+                if (p[k] == 0xE8) {
+                    int32_t d2 = 0;
+                    std::memcpy(&d2, p + k + 1, 4);
+                    uintptr_t cand = (xm.insn_addr + k + 5) + static_cast<intptr_t>(d2);
+                    if (in_module(cand) &&
+                        callee_has_bytes(cand, 0x1A0, kBufMax2800, sizeof(kBufMax2800)) &&
+                        callee_has_bytes(cand, 0x200, kSetTextHtmlFlag, sizeof(kSetTextHtmlFlag))) {
+                        chat_print = cand;
+                        break;
+                    }
+                }
+            }
+            if (!chat_print) continue;
+
+            if (spec.method == ResolveMethod::HudElementFromChatXref) {
+                out_source = std::string("XREF '") + spec.needle + "' + lea [rax-0x20] validated Print";
+                return find_hud;
+            }
+            if (spec.method == ResolveMethod::HudChatPrintfFromXref) {
+                if (xm.fn_entry && in_module(xm.fn_entry)) {
+                    out_source = std::string("Enclosing fn of validated '") + spec.needle + "' Print XREF";
+                    return xm.fn_entry;
+                }
+                continue;
+            }
+            out_source = std::string("XREF '") + spec.needle + "' + lea [rax-0x20] + 0x2800";
+            return chat_print;
+        }
+        out_err = std::string("Matched '") + spec.needle + "' XREF lacked lea [rax-0x20] call pair";
         return 0;
     }
     }
@@ -216,13 +323,41 @@ uintptr_t resolve_spec(const PatternSpec& spec, std::string& out_source, std::st
 bool init() {
     pattern_entries().clear();
 
-    for (const auto& spec : kPatternDatabase) {
+    // Single batch XREF pass for all client.dll StringXref / VTableCallGraphXref / HudChat patterns
+    std::vector<size_t> batch_spec_indices;
+    std::vector<std::pair<const char*, bool>> batch_needles;
+    for (size_t i = 0; i < sizeof(kPatternDatabase) / sizeof(kPatternDatabase[0]); ++i) {
+        const auto& spec = kPatternDatabase[i];
+        if ((spec.method == ResolveMethod::StringXref ||
+             spec.method == ResolveMethod::VTableCallGraphXref ||
+             spec.method == ResolveMethod::HudElementFromChatXref ||
+             spec.method == ResolveMethod::HudChatPrintFromXref ||
+             spec.method == ResolveMethod::HudChatPrintfFromXref) &&
+            spec.module && _stricmp(spec.module, "client.dll") == 0) {
+            batch_spec_indices.push_back(i);
+            batch_needles.emplace_back(spec.needle, spec.exact_str);
+        }
+    }
+    auto batch_results = batch_needles.empty()
+        ? std::vector<std::vector<VTableScanner::XrefMatch>>{}
+        : VTableScanner::find_string_xrefs_batch("client.dll", batch_needles);
+
+    for (size_t i = 0; i < sizeof(kPatternDatabase) / sizeof(kPatternDatabase[0]); ++i) {
+        const auto& spec = kPatternDatabase[i];
         ResolvedPattern e;
         e.name = spec.name;
         e.module = spec.module;
 
+        const std::vector<VTableScanner::XrefMatch>* pre = nullptr;
+        for (size_t b = 0; b < batch_spec_indices.size(); ++b) {
+            if (batch_spec_indices[b] == i && b < batch_results.size()) {
+                pre = &batch_results[b];
+                break;
+            }
+        }
+
         std::string src, err;
-        uintptr_t addr = resolve_spec(spec, src, err);
+        uintptr_t addr = resolve_spec(spec, pre, src, err);
         if (spec.out_addr) {
             *spec.out_addr = addr;
         }

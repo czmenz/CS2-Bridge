@@ -13,7 +13,11 @@ enum class ResolveMethod {
     VTableStringRef,         // Interface VTable slot referencing a string
     VTableFloatCalleeString, // Largest RTTI VTable slot with >= min_float_ops calling a callee string
     VTableSlotBefore,        // Slot (i - 1) immediately preceding a sibling target in largest RTTI VTable
+    VTableSlotAfter,         // Slot (i + 1) immediately following a sibling target in largest RTTI VTable
     ViewmodelClampFromCvar,  // ConVarRef ("viewmodel_fov") XREF callee containing IEEE-754 bounds (60/68/2.5)
+    HudElementFromChatXref,  // LEA XREF to "CCSGO_HudChat" -> immediate CALL FindHudElement (validating lea rcx, [rax-0x20])
+    HudChatPrintFromXref,    // LEA XREF to "CCSGO_HudChat" + lea rcx, [rax-0x20] -> CALL CCSGO_HudChat::Print
+    HudChatPrintfFromXref,   // Enclosing CCSGO_HudVoiceStatus::PrintChatLine(this, text, player, flags) -> triggers toast popup + chat history
 };
 
 struct PatternSpec {
@@ -68,6 +72,31 @@ inline const PatternSpec kPatternDatabase[] = {
         "ClampViewmodel", "client.dll", &ClampViewmodel,
         ResolveMethod::ViewmodelClampFromCvar,
         nullptr, "viewmodel_fov", true, 0
+    },
+    {
+        "FireEvent", "client.dll", &FireEvent,
+        ResolveMethod::VTableCallGraphXref,
+        ".?AVCGameEventManager@@", "FireEvent: event '%s' not registered", false, 0
+    },
+    {
+        "FireEventClientSide", "client.dll", &FireEventClientSide,
+        ResolveMethod::VTableSlotAfter,
+        ".?AVCGameEventManager@@", "FireEvent", false, 0, &FireEvent
+    },
+    {
+        "FindHudElement", "client.dll", &FindHudElement,
+        ResolveMethod::HudElementFromChatXref,
+        nullptr, "CCSGO_HudChat", true, 0
+    },
+    {
+        "HudChatPrint", "client.dll", &HudChatPrint,
+        ResolveMethod::HudChatPrintFromXref,
+        nullptr, "CCSGO_HudChat", true, 0
+    },
+    {
+        "HudChatPrintf", "client.dll", &HudChatPrintf,
+        ResolveMethod::HudChatPrintfFromXref,
+        nullptr, "CCSGO_HudChat", true, 0
     },
 };
 

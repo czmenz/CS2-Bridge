@@ -1,6 +1,39 @@
 # Changelog
 
-All notable changes to **CS2-Bridge** (`Dashboard/` and `InternalBase/`) are documented in this file.
+All notable changes to **CS2-Bridge** (`InternalBase/` and legacy `Dashboard/`) are documented in this file.
+
+## [InternalBase 0.2.0] - 2026-12-27
+
+### Added
+- **Local Console & Chat SDK (`InternalBase/src/sdk/console/`):**
+  - `sdk::Console::msg`, `sdk::Console::msgRaw`, and `sdk::Console::msgRawColor` using `tier0.dll` (`LoggingSystem_FindChannel("General")` + `LoggingSystem_LogDirect`) for colored output (`cs2bridge » <text>`) with zero `[Console]` prefix.
+  - `sdk::Chat::msg` and `sdk::Chat::msgRaw` resolving `FindHudElement`, `HudChatPrint`, and `CCSGO_HudVoiceStatus::PrintChatLine` dynamically via `CCSGO_HudChat` XREFs so local HUD chat messages pop up immediately in-match and persist in chat history.
+  - Added `Local Console & Chat SDK` test buttons and input field in the `Misc` UI tab.
+- **Dynamic Hitbox, Weapon & Damage SDK (`InternalBase/src/sdk/structs/`):**
+  - `HitboxDB` (`hitbox_db.hpp/.cpp`): dynamic `HitGroup_t` enum & `TraceAttack` scale extraction, auto-detected `CHitBox` stride (`0x70`), `Hitbox::Id` API (`Hitbox::Head`, `Chest`, `Stomach`, ...), and single-pass `HitboxDB::get_core_hitboxes(...)`.
+  - `WeaponDB` (`weapon_db.hpp/.cpp`): dynamic `CCSWeaponBaseVData` & `CEconItemSchema` weapon ID discovery (`damage`, `head_damage`, `chest_damage`, `stomach_damage`, `arm_damage`, `leg_damage`, `armor_ratio`, spread/inaccuracy).
+  - `Damage` (`damage.hpp/.cpp`): ballistic `Damage::calc` and `Damage::best_hitbox` auto-hitscan.
+  - `EntityCache` (`entity_cache.hpp/.cpp`): thread-safe player snapshot updated in `FrameStageNotify` Stage 5.
+  - Added `Structs DB` UI tab to inspect live weapons, hitgroups, and hitboxes.
+- **Live Game Events SDK (`InternalBase/src/sdk/events/`):**
+  - Dynamically resolved `FireEvent` and `FireEventClientSide` hooks on `CGameEventManager`, capturing CS2 events (`weapon_fire`, `bullet_impact`, `player_hurt`, `player_death`, `player_blind`, `player_spawn`, `weapon_reload`, `weapon_zoom`, `round_start/end`, `bomb_*`, `grenade_*`, `inferno_*`) plus synthesized custom events (`weapon_shoot`, `local_kill`, etc.) and an `Events` UI tab.
+- **Expanded Zero-Hardcode Entity & Input SDK (`InternalBase/src/sdk/entities/`):**
+  - Added/expanded `C_BaseEntity`, `C_CSPlayerPawn`, `CCSPlayerController`, `C_CSWeaponBase`, `C_CSGameRules`, `CSwapChainDX11`, `CGameEntitySystem` (`Offsets::CEntitySystemLayout`), and `CUserCmd` / `CCSGOUserCmdPB` / `CBaseUserCmdPB` / `CCSGOInputHistoryEntryPB` / `CMsgQAngle` / `CMsgVector` (`Offsets::CUserCmdLayout`), plus deterministic `dwViewAngles` resolution (`find_view_angles_addr()`).
+- **Non-Fatal Crash Handler & Profiler (`InternalBase/src/core/`):**
+  - `CrashHandler` (`crash_handler.hpp/.cpp`): VEH First-Chance + VCH + locked `SetUnhandledExceptionFilter` + `CS2_CRASH_SCOPE` breadcrumbs + `%TEMP%\CS2Internal_crash.log` + clipboard export, plus `CrashHandler::safe_exec` SEH recovery so faults inside hooks/features are logged without crashing `cs2.exe`.
+  - `Profiler` (`profiler.hpp/.cpp`) + `Profiler` UI tab showing per-scope `Last`, `Avg`, `Max`, `Budget ms/s`, and `Calls/s`.
+
+### Changed & Fixed
+- **Loading & Runtime Performance:**
+  - Single-pass RTTI & XREF batch scanning (`rtti.cpp`, `vtable_scanner.cpp`, `patterns.cpp`) and 16-slot thread-local `VirtualQuery` page caches in `SchemaManager`, `HitboxDB`, and `WeaponDB`.
+  - Eliminated per-tick heap allocations & redundant 64-entity loops in `hooks.cpp`, `view.cpp`, `misc.cpp`, and `c_game_entity_system.hpp` (reducing `EntityCache::HitboxBones` from `~100 ms` to `~0.002 ms`, total DLL frame budget `~0.32 ms`).
+  - Removed `PostMessageW` per-frame cursor sync spam (now only sent on menu toggle).
+- **Aimbot & Unload Stability:**
+  - Fixed `VK_DELETE` unload DEP crash (`CrashHandler::uninstall()` before `hooks::shutdown()`, `g_active_hooks` drain, safe `WndProc` teardown).
+  - Fixed `CUserCmd` PB offsets (`Cmd()` `+0x10`, `Base()` `+0x30`), Silent Aim (`InputHistory` subtick update with `Base()->ViewAngles()` preserved), Best Damage hitscan mode, and added live `Aimbot State` diagnostics to `Combat` + `sdk::Console`.
+- **Repository & Release Scope:**
+  - `CS2Dashboard` (`Dashboard/`) is now frozen at `v0.4.0` (kept in-repo as legacy reference; no longer updated or uploaded in releases).
+  - Removed legacy `Tests/` directory.
 
 ## [0.4.0] - 2026-12-27
 

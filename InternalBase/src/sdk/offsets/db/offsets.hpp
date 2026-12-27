@@ -2,6 +2,7 @@
 
 #include "sdk/interfaces/interfaces.hpp"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace cs2::internal::sdk::Offsets {
@@ -12,6 +13,8 @@ namespace client_dll {
     inline uintptr_t dwLocalPlayerController = 0; // CCSPlayerController*
     inline uintptr_t dwLocalPlayerPawn = 0;       // C_CSPlayerPawn*
     inline uintptr_t dwCSGOInput = 0;             // CCSGOInput*
+    inline uintptr_t dwCmdManager = 0;            // Per-slot CCommandContext* array
+    inline uintptr_t dwGameEventManager = 0;      // CGameEventManager* (IGameEventManager2)
     inline uintptr_t dwGlobalVars = 0;            // CGlobalVarsBase*
     inline uintptr_t dwGameRules = 0;             // C_CSGameRules*
     inline uintptr_t dwGlowManager = 0;           // CGlowManager*
@@ -20,6 +23,32 @@ namespace client_dll {
     inline uintptr_t dwViewMatrix = 0;            // VMatrix (4x4 float32)
     inline uintptr_t dwViewAngles = 0;            // QAngle (Vec3)
 } // namespace client_dll
+
+// Dynamically resolved CUserCmd / Protobuf input layout (zero hardcoded offsets)
+namespace CUserCmdLayout {
+    inline std::ptrdiff_t cmd_pb = 0;             // CUserCmd -> CCSGOUserCmdPB (+0x10)
+    inline std::ptrdiff_t input_history = 0;      // CCSGOUserCmdPB -> InputHistory (+0x18)
+    inline std::ptrdiff_t base_pb = 0;            // CCSGOUserCmdPB -> CBaseUserCmdPB* (+0x30)
+    inline std::ptrdiff_t attack1_hist = 0;       // CCSGOUserCmdPB -> m_nAttack1StartHistoryIndex (+0x38)
+    inline std::ptrdiff_t attack2_hist = 0;       // CCSGOUserCmdPB -> m_nAttack2StartHistoryIndex (+0x3C)
+    inline std::ptrdiff_t attack3_hist = 0;       // CCSGOUserCmdPB -> m_nAttack3StartHistoryIndex (+0x40)
+    inline std::ptrdiff_t base_view_angles = 0;   // CBaseUserCmdPB -> CMsgQAngle* (+0x40)
+    inline std::ptrdiff_t base_forward_move = 0;  // CBaseUserCmdPB -> float (+0x58)
+    inline std::ptrdiff_t base_side_move = 0;     // CBaseUserCmdPB -> float (+0x5C)
+    inline std::ptrdiff_t base_up_move = 0;       // CBaseUserCmdPB -> float (+0x60)
+    inline std::ptrdiff_t pb_has_bits = 0;        // CBasePB -> uint32_t has_bits (+0x10)
+    inline std::ptrdiff_t pb_vec_data = 0;        // CMsgVector / CMsgQAngle -> float[3] (+0x18)
+    inline std::ptrdiff_t hist_view_angles = 0;   // CCSGOInputHistoryEntryPB -> CMsgQAngle* (+0x18)
+    inline std::ptrdiff_t cmd_array_offset = 0;   // Per-slot CCommandContext -> CUserCmd[150] (+0x10)
+    inline std::ptrdiff_t cmd_stride = 0;         // CUserCmd element stride in ringbuffer (0x98)
+    inline std::ptrdiff_t cmd_seq_offset = 0;     // CCommandContext sequence offset (0x5910)
+} // namespace CUserCmdLayout
+
+// Dynamically resolved CGameEntitySystem layout (zero hardcoded offsets)
+namespace CEntitySystemLayout {
+    inline std::ptrdiff_t chunk_table = 0;        // CGameEntitySystem -> chunk pointer array (+0x10)
+    inline std::ptrdiff_t identity_stride = 0;    // CEntityIdentity element stride (0x70 / 0x78)
+} // namespace CEntitySystemLayout
 
 // Module: tier0.dll
 namespace tier0_dll {
@@ -56,6 +85,7 @@ namespace detail {
 enum class GlobalResolveMethod : uint8_t {
     RttiSingletonSlot,
     RttiSingletonPtr,
+    CmdManagerScan,
     GlobalVarsScan,
     ConVarValue,
     InterfacePtr,
@@ -73,6 +103,8 @@ struct GlobalOffsetSpec {
 inline const GlobalOffsetSpec kModuleGlobals[] = {
     { "dwEntityList",        "client.dll",       &client_dll::dwEntityList,          GlobalResolveMethod::RttiSingletonSlot, ".?AVCGameEntitySystem@@" },
     { "dwCSGOInput",         "client.dll",       &client_dll::dwCSGOInput,           GlobalResolveMethod::RttiSingletonPtr,  ".?AVCCSGOInput@@" },
+    { "dwCmdManager",        "client.dll",       &client_dll::dwCmdManager,          GlobalResolveMethod::CmdManagerScan,    ".?AVCCSGOInput@@" },
+    { "dwGameEventManager",  "client.dll",       &client_dll::dwGameEventManager,    GlobalResolveMethod::RttiSingletonSlot, ".?AVCGameEventManager@@" },
     { "dwGlobalVars",        "client.dll",       &client_dll::dwGlobalVars,          GlobalResolveMethod::GlobalVarsScan,    "0x3C800000" },
     { "dwGameRules",         "client.dll",       &client_dll::dwGameRules,           GlobalResolveMethod::RttiSingletonSlot, ".?AVC_CSGameRules@@" },
     { "dwGlowManager",       "client.dll",       &client_dll::dwGlowManager,         GlobalResolveMethod::RttiSingletonSlot, ".?AVCGlowManager@@" },

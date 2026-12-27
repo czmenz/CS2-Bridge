@@ -2,7 +2,7 @@
 
 namespace cs2::internal::ui {
 
-inline constexpr const char* kInternalBuildVersion = "0.1.0";
+inline constexpr const char* kInternalBuildVersion = "0.2.0";
 
 struct MenuConfig {
     bool menu_open = true;
@@ -11,8 +11,11 @@ struct MenuConfig {
     bool aimbot_enabled = false;
     bool aimbot_team_check = true;
     bool aimbot_draw_fov = true;
+    bool aimbot_rcs = false;
+    bool aimbot_silent = false;
     int aimbot_key_mode = 0; // 0 = Mouse5, 1 = LMB, 2 = Alt, 3 = Always
-    int aimbot_bone = 0;     // 0 = Head, 1 = Chest
+    int aimbot_bone = 0;     // 0 = Head, 1 = Neck, 2 = Chest, 3 = Stomach, 4 = Pelvis, 5 = Best Damage
+    float aimbot_min_damage = 0.0f; // Minimum expected HP damage for Best Damage mode (0 = Auto max)
     float aimbot_fov = 5.0f;
     float aimbot_smooth = 4.0f;
 

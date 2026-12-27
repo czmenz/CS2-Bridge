@@ -27,11 +27,15 @@ constexpr uint32_t kMinFieldStride = 0x10;
 constexpr uint32_t kMaxFieldStride = 0x48;
 
 bool is_readable_range(uintptr_t addr, size_t size) {
-    if (addr < 0x10000 || size == 0) return false;
-    thread_local uintptr_t tl_base = 0;
-    thread_local uintptr_t tl_end = 0;
-    if (addr >= tl_base && addr + size <= tl_end) {
-        return true;
+    if (addr < 0x10000 || addr >= 0x7FFFFFFFFFFFULL || size == 0) return false;
+    struct PageSlot { uintptr_t base = 0; uintptr_t end = 0; };
+    thread_local PageSlot tl_ring[16]{};
+    thread_local size_t tl_next = 0;
+
+    for (size_t i = 0; i < 16; ++i) {
+        if (addr >= tl_ring[i].base && addr + size <= tl_ring[i].end) {
+            return true;
+        }
     }
 
     uintptr_t cur = addr;
@@ -48,14 +52,18 @@ bool is_readable_range(uintptr_t addr, size_t size) {
         uintptr_t region_base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
         uintptr_t region_end = region_base + mbi.RegionSize;
         if (region_end <= cur) return false;
+        tl_ring[tl_next & 15] = {region_base, region_end};
+        ++tl_next;
         if (addr >= region_base && end <= region_end) {
-            tl_base = region_base;
-            tl_end = region_end;
             return true;
         }
         cur = region_end;
     }
     return true;
+}
+
+inline const uint8_t* fast_view(uintptr_t addr, size_t size) {
+    return is_readable_range(addr, size) ? reinterpret_cast<const uint8_t*>(addr) : nullptr;
 }
 
 template <typename T>
@@ -69,6 +77,10 @@ std::optional<T> safe_read(uintptr_t addr) {
 std::vector<uint8_t> safe_read_buffer(uintptr_t addr, size_t size) {
     std::vector<uint8_t> out;
     if (addr < 0x10000 || size == 0) return out;
+    if (const uint8_t* ptr = fast_view(addr, size)) {
+        out.assign(ptr, ptr + size);
+        return out;
+    }
     out.reserve(size);
 
     uintptr_t cur = addr;
@@ -92,12 +104,15 @@ std::vector<uint8_t> safe_read_buffer(uintptr_t addr, size_t size) {
 }
 
 std::optional<std::string> safe_read_cstr(uintptr_t addr, size_t max_len = 96) {
-    if (addr < 0x10000) return std::nullopt;
-    auto buf = safe_read_buffer(addr, max_len);
-    if (buf.empty()) return std::nullopt;
-    auto nul = std::find(buf.begin(), buf.end(), '\0');
-    if (nul == buf.end()) return std::nullopt;
-    return std::string(reinterpret_cast<const char*>(buf.data()), static_cast<size_t>(nul - buf.begin()));
+    if (addr < 0x10000 || addr >= 0x7FFFFFFFFFFFULL || !is_readable_range(addr, 1)) return std::nullopt;
+    const char* p = reinterpret_cast<const char*>(addr);
+    for (size_t i = 0; i < max_len; ++i) {
+        if (!is_readable_range(addr + i, 1)) return std::nullopt;
+        if (p[i] == '\0') {
+            return std::string(p, i);
+        }
+    }
+    return std::nullopt;
 }
 
 bool is_valid_c_ident(const std::string& s) {
@@ -112,17 +127,17 @@ bool is_valid_c_ident(const std::string& s) {
 }
 
 std::optional<std::string> looks_like_class_info(uintptr_t addr) {
-    if (!is_readable_range(addr, kClassNameProbeBytes)) return std::nullopt;
-    auto buf = safe_read_buffer(addr, kClassNameProbeBytes);
-    if (buf.size() < kClassNameProbeBytes) return std::nullopt;
+    const uint8_t* buf = fast_view(addr, kClassNameProbeBytes);
+    if (!buf) return std::nullopt;
 
     for (size_t off = 0; off + 8 <= kClassNameProbeBytes - 8; off += 8) {
         uintptr_t p = 0;
-        std::memcpy(&p, buf.data() + off, sizeof(p));
-        if (is_readable_range(p, 4)) {
-            auto s = safe_read_cstr(p, 96);
-            if (s && s->size() >= 3 && is_valid_c_ident(*s)) {
-                return s;
+        std::memcpy(&p, buf + off, sizeof(p));
+        if (p >= 0x10000 && p < 0x7FFFFFFFFFFFULL && is_readable_range(p, 4)) {
+            if (auto s = safe_read_cstr(p, 96)) {
+                if (s->size() >= 3 && is_valid_c_ident(*s)) {
+                    return s;
+                }
             }
         }
     }
@@ -382,63 +397,61 @@ std::vector<std::pair<std::string, uintptr_t>> find_all_type_scopes() {
 void collect_scope_classes(
     uintptr_t type_scope,
     std::unordered_map<std::string, uintptr_t>& classes) {
-    auto scope_buf = safe_read_buffer(type_scope, kTypeScopeHashScanBytes);
-    if (scope_buf.empty()) return;
+    const uint8_t* scope_buf = fast_view(type_scope, kTypeScopeHashScanBytes);
+    if (!scope_buf) return;
 
+    classes.reserve(512);
     std::unordered_set<uintptr_t> visited_nodes;
-    for (size_t off = kTypeScopeHashScanStartOff; off + 8 <= scope_buf.size(); off += 8) {
+    visited_nodes.reserve(1024);
+
+    for (size_t off = kTypeScopeHashScanStartOff; off + 8 <= kTypeScopeHashScanBytes; off += 8) {
         uintptr_t head = 0;
-        std::memcpy(&head, scope_buf.data() + off, sizeof(head));
-        if (!head || visited_nodes.find(head) != visited_nodes.end() ||
-            !is_readable_range(head, kHashNodeProbeBytes)) {
+        std::memcpy(&head, scope_buf + off, sizeof(head));
+        if (!head || visited_nodes.find(head) != visited_nodes.end()) {
             continue;
         }
-
-        auto node_bytes = safe_read_buffer(head, kHashNodeProbeBytes);
-        if (node_bytes.size() < kHashNodeProbeBytes) continue;
+        const uint8_t* node_bytes = fast_view(head, kHashNodeProbeBytes);
+        if (!node_bytes) continue;
 
         int detected_data_slot = -1;
         std::string detected_name;
         for (int slot = 0; slot < 6; ++slot) {
             uintptr_t cand = 0;
-            std::memcpy(&cand, node_bytes.data() + slot * 8, sizeof(cand));
-            auto cls_name = looks_like_class_info(cand);
-            if (cls_name) {
+            std::memcpy(&cand, node_bytes + slot * 8, sizeof(cand));
+            if (auto cls_name = looks_like_class_info(cand)) {
                 detected_data_slot = slot;
-                detected_name = *cls_name;
+                detected_name = std::move(*cls_name);
                 break;
             }
         }
         if (detected_data_slot < 0) continue;
 
-        std::vector<int> next_slots;
+        int next_slots[6]{};
+        int next_count = 0;
         for (int slot = 0; slot < 6; ++slot) {
             if (slot == detected_data_slot) continue;
             uintptr_t nxt = 0;
-            std::memcpy(&nxt, node_bytes.data() + slot * 8, sizeof(nxt));
-            if (is_readable_range(nxt, kHashNodeProbeBytes)) {
-                auto nxt_bytes = safe_read_buffer(nxt, kHashNodeProbeBytes);
-                if (nxt_bytes.size() == kHashNodeProbeBytes) {
-                    uintptr_t nxt_cand = 0;
-                    std::memcpy(&nxt_cand, nxt_bytes.data() + detected_data_slot * 8, sizeof(nxt_cand));
-                    if (looks_like_class_info(nxt_cand)) {
-                        next_slots.push_back(slot);
-                    }
+            std::memcpy(&nxt, node_bytes + slot * 8, sizeof(nxt));
+            if (const uint8_t* nxt_bytes = fast_view(nxt, kHashNodeProbeBytes)) {
+                uintptr_t nxt_cand = 0;
+                std::memcpy(&nxt_cand, nxt_bytes + detected_data_slot * 8, sizeof(nxt_cand));
+                if (looks_like_class_info(nxt_cand)) {
+                    next_slots[next_count++] = slot;
                 }
             }
         }
 
         visited_nodes.insert(head);
         uintptr_t head_cand = 0;
-        std::memcpy(&head_cand, node_bytes.data() + detected_data_slot * 8, sizeof(head_cand));
+        std::memcpy(&head_cand, node_bytes + detected_data_slot * 8, sizeof(head_cand));
         if (classes.find(detected_name) == classes.end()) {
-            classes[detected_name] = head_cand;
+            classes.emplace(std::move(detected_name), head_cand);
         }
 
         std::vector<uintptr_t> stack;
-        for (int s : next_slots) {
+        for (int i = 0; i < next_count; ++i) {
             uintptr_t nxt = 0;
-            std::memcpy(&nxt, node_bytes.data() + s * 8, sizeof(nxt));
+            std::memcpy(&nxt, node_bytes + next_slots[i] * 8, sizeof(nxt));
             if (nxt) stack.push_back(nxt);
         }
 
@@ -446,22 +459,21 @@ void collect_scope_classes(
         while (!stack.empty() && steps < 512) {
             uintptr_t cur = stack.back();
             stack.pop_back();
-            if (!cur || !visited_nodes.insert(cur).second || !is_readable_range(cur, kHashNodeProbeBytes)) {
-                continue;
-            }
+            if (!cur || !visited_nodes.insert(cur).second) continue;
+            const uint8_t* cur_bytes = fast_view(cur, kHashNodeProbeBytes);
+            if (!cur_bytes) continue;
             ++steps;
-            auto cur_bytes = safe_read_buffer(cur, kHashNodeProbeBytes);
-            if (cur_bytes.size() < kHashNodeProbeBytes) continue;
 
             uintptr_t cand = 0;
-            std::memcpy(&cand, cur_bytes.data() + detected_data_slot * 8, sizeof(cand));
-            auto cls_name = looks_like_class_info(cand);
-            if (cls_name && classes.find(*cls_name) == classes.end()) {
-                classes[*cls_name] = cand;
+            std::memcpy(&cand, cur_bytes + detected_data_slot * 8, sizeof(cand));
+            if (auto cls_name = looks_like_class_info(cand)) {
+                if (classes.find(*cls_name) == classes.end()) {
+                    classes.emplace(std::move(*cls_name), cand);
+                }
             }
-            for (int s : next_slots) {
+            for (int i = 0; i < next_count; ++i) {
                 uintptr_t nxt = 0;
-                std::memcpy(&nxt, cur_bytes.data() + s * 8, sizeof(nxt));
+                std::memcpy(&nxt, cur_bytes + next_slots[i] * 8, sizeof(nxt));
                 if (nxt && visited_nodes.find(nxt) == visited_nodes.end()) {
                     stack.push_back(nxt);
                 }
@@ -558,6 +570,8 @@ bool SchemaManager::init(ProgressFn on_progress) {
     });
 
     total_scopes_ref() = scopes.size();
+    scoped_offsets().reserve(36000);
+    offsets().reserve(12000);
     std::unordered_set<std::string> seen_sorted;
 
     for (size_t si = 0; si < scopes.size(); ++si) {
@@ -574,6 +588,11 @@ bool SchemaManager::init(ProgressFn on_progress) {
             collect_scope_classes(scope_ptr, classes_map);
         }
 
+        std::string scoped_key;
+        std::string unscoped_key;
+        scoped_key.reserve(160);
+        unscoped_key.reserve(128);
+
         total_classes() += classes_map.size();
         for (const auto& [cls_name, cls_ptr] : classes_map) {
             if (is_client && seen_sorted.insert(cls_name).second) {
@@ -589,40 +608,48 @@ bool SchemaManager::init(ProgressFn on_progress) {
                 }
             }
 
-            auto info = safe_read_buffer(target_ptr, kClassHeaderProbeBytes);
-            if (info.size() <= lay.fields_ptr_off + 8 || info.size() <= lay.field_count_off + 2) {
-                continue;
-            }
+            const size_t min_hdr = std::max<size_t>(lay.fields_ptr_off + 8, lay.field_count_off + 2);
+            const uint8_t* info = fast_view(target_ptr, std::max<size_t>(min_hdr, kClassHeaderProbeBytes));
+            if (!info) continue;
 
             uintptr_t fields_ptr = 0;
             uint16_t field_count = 0;
-            std::memcpy(&fields_ptr, info.data() + lay.fields_ptr_off, sizeof(fields_ptr));
-            std::memcpy(&field_count, info.data() + lay.field_count_off, sizeof(field_count));
+            std::memcpy(&fields_ptr, info + lay.fields_ptr_off, sizeof(fields_ptr));
+            std::memcpy(&field_count, info + lay.field_count_off, sizeof(field_count));
             if (!fields_ptr || field_count == 0 || field_count > 1000) continue;
 
-            auto buf = safe_read_buffer(fields_ptr, static_cast<size_t>(field_count) * lay.stride);
-            if (buf.empty()) continue;
+            const size_t fbytes_sz = static_cast<size_t>(field_count) * lay.stride;
+            const uint8_t* fbuf = fast_view(fields_ptr, fbytes_sz);
+            if (!fbuf) continue;
 
-            size_t count = buf.size() / lay.stride;
             std::vector<SchemaFieldInfo>* vec_ptr = is_client ? &class_fields()[cls_name] : nullptr;
-            if (vec_ptr) vec_ptr->reserve(count);
+            if (vec_ptr) vec_ptr->reserve(field_count);
 
-            for (size_t i = 0; i < count; ++i) {
+            for (size_t i = 0; i < field_count; ++i) {
                 size_t base = i * lay.stride;
                 uintptr_t name_ptr = 0;
                 int32_t field_off = 0;
-                std::memcpy(&name_ptr, buf.data() + base + lay.name_slot, sizeof(name_ptr));
-                std::memcpy(&field_off, buf.data() + base + lay.offset_slot, sizeof(field_off));
+                std::memcpy(&name_ptr, fbuf + base + lay.name_slot, sizeof(name_ptr));
+                std::memcpy(&field_off, fbuf + base + lay.offset_slot, sizeof(field_off));
                 if (field_off < 0 || field_off >= 0x20000) continue;
 
-                auto fname = safe_read_cstr(name_ptr, 96);
-                if (fname && !fname->empty()) {
-                    std::string scoped_key = scope_name + "." + cls_name + "." + *fname;
-                    scoped_offsets()[scoped_key] = static_cast<uint32_t>(field_off);
-                    if (is_client) {
-                        std::string key = cls_name + "." + *fname;
-                        offsets()[key] = static_cast<uint32_t>(field_off);
-                        vec_ptr->push_back({*fname, static_cast<uint32_t>(field_off)});
+                if (auto fname = safe_read_cstr(name_ptr, 96)) {
+                    if (!fname->empty()) {
+                        scoped_key.clear();
+                        scoped_key += scope_name;
+                        scoped_key += '.';
+                        scoped_key += cls_name;
+                        scoped_key += '.';
+                        scoped_key += *fname;
+                        scoped_offsets().emplace(scoped_key, static_cast<uint32_t>(field_off));
+                        if (is_client) {
+                            unscoped_key.clear();
+                            unscoped_key += cls_name;
+                            unscoped_key += '.';
+                            unscoped_key += *fname;
+                            offsets().emplace(unscoped_key, static_cast<uint32_t>(field_off));
+                            vec_ptr->push_back({std::move(*fname), static_cast<uint32_t>(field_off)});
+                        }
                     }
                 }
             }

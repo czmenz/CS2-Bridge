@@ -24,6 +24,11 @@ inline uintptr_t LevelShutdown = 0;
 inline uintptr_t OverrideView = 0;
 inline uintptr_t CalcView = 0;
 inline uintptr_t ClampViewmodel = 0;
+inline uintptr_t FireEvent = 0;
+inline uintptr_t FireEventClientSide = 0;
+inline uintptr_t FindHudElement = 0;
+inline uintptr_t HudChatPrint = 0;
+inline uintptr_t HudChatPrintf = 0;
 
 /// Dynamically resolves all hookable targets via String XREFs, RTTI VTables, and ConVar XREF analysis.
 bool init();

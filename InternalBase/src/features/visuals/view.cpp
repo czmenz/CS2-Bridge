@@ -1,4 +1,5 @@
 #include "features/visuals/view.hpp"
+#include "core/profiler.hpp"
 #include "hooks/hooks.hpp"
 #include "math/math.hpp"
 #include "sdk/sdk.hpp"
@@ -77,10 +78,12 @@ void init_view() {
 
 void on_override_view(sdk::CViewSetup* view_setup) {
     if (!view_setup) return;
+    CS2_PROFILE_SCOPE("View::OverrideView");
 
     const auto& cfg = ui::g_cfg;
-    auto* local_pawn = sdk::CGameEntitySystem::GetLocalPlayerPawn();
-    if (!local_pawn || !local_pawn->IsAlive()) return;
+    const auto snap = sdk::EntityCache::snapshot();
+    auto* local_pawn = snap.local_pawn;
+    if (!local_pawn || !snap.local_alive) return;
 
     // 1. Camera FOV Changer (base 4:3 FOV before CalcView native aspect scaling)
     if (cfg.fov_changer_enabled && !local_pawn->IsScoped()) {
@@ -119,8 +122,9 @@ void on_calc_view(sdk::CViewSetup* view_setup, bool post_call) {
     }
 
     const auto& cfg = ui::g_cfg;
-    auto* local_pawn = sdk::CGameEntitySystem::GetLocalPlayerPawn();
-    if (!local_pawn || !local_pawn->IsAlive()) return;
+    const auto snap = sdk::EntityCache::snapshot();
+    auto* local_pawn = snap.local_pawn;
+    if (!local_pawn || !snap.local_alive) return;
 
     float native_aspect = view_setup->GetAspectRatio();
     if (!std::isfinite(native_aspect) || native_aspect < 0.2f || native_aspect > 5.0f) {

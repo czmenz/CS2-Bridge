@@ -220,9 +220,56 @@ void discover_view_matrix(
     ClientDiscoveryResult& out) {
     ClientGlobalEntry e;
     e.name = "dwViewMatrix";
-    e.method = "4x4 VMatrix projection match vs EyeAngles";
+    e.method = "GetViewMatrix getter (.text shl rax, 6)";
 
-    if (matched_pawn_ptr && out.offsets.m_angEyeAngles) {
+    auto in_rw_sec = [&](uintptr_t addr) -> bool {
+        for (const auto& s : client_mod.sections) {
+            if (!s.readable() || !s.writable()) continue;
+            if (addr >= client_mod.base + s.va && addr + 64 <= client_mod.base + s.va + s.size) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    for (const auto& sec : client_mod.sections) {
+        if (!sec.executable() || out.view_matrix_rva) continue;
+        const auto& buf = cache.get_section(reader, client_mod, sec);
+        for (size_t i = 0; i + 18 <= buf.size(); ++i) {
+            if (buf[i] != 0x48 || buf[i + 1] != 0x63 || buf[i + 2] < 0xC0) continue;
+            if (buf[i + 3] != 0x48 || buf[i + 4] != 0x8D || (buf[i + 5] & 0xC7) != 0x05) continue;
+            if (buf[i + 10] != 0x48 || buf[i + 11] != 0xC1 || buf[i + 12] != 0xE0 || buf[i + 13] != 0x06) continue;
+            if (buf[i + 14] != 0x48 || buf[i + 15] != 0x03 || buf[i + 16] < 0xC0 || buf[i + 17] != 0xC3) continue;
+
+            uint8_t lea_reg = (buf[i + 5] >> 3) & 7;
+            uint8_t add_src = buf[i + 16] & 7;
+            uint8_t add_dst = (buf[i + 16] >> 3) & 7;
+            if (add_dst != 0 || add_src != lea_reg) continue;
+
+            int32_t disp = 0;
+            std::memcpy(&disp, buf.data() + i + 6, sizeof(disp));
+            uintptr_t target = (client_mod.base + sec.va + i + 10) + static_cast<intptr_t>(disp);
+            if (!in_rw_sec(target)) continue;
+
+            out.view_matrix_rva = static_cast<uint32_t>(target - client_mod.base);
+            e.found = true;
+            e.rva = *out.view_matrix_rva;
+            e.live_ptr = target;
+            if (auto m = reader.read_buffer(target, 64); m.size() == 64) {
+                float fov_scale_y = 0.0f;
+                std::memcpy(&fov_scale_y, m.data() + 6 * 4, sizeof(float));
+                char tmp[64]{};
+                std::snprintf(tmp, sizeof(tmp), "fovScaleY=%.3f", fov_scale_y);
+                e.preview = tmp;
+            } else {
+                e.preview = "GetViewMatrix[0]";
+            }
+            break;
+        }
+    }
+
+    if (!out.view_matrix_rva && matched_pawn_ptr && out.offsets.m_angEyeAngles) {
+        e.method = "4x4 VMatrix projection match vs EyeAngles";
         struct Ang2 { float pitch, yaw; };
         if (auto eye = reader.read<Ang2>(matched_pawn_ptr + *out.offsets.m_angEyeAngles)) {
             constexpr float kDeg2Rad = 0.017453292519943295f;
@@ -241,13 +288,24 @@ void discover_view_matrix(
                     float m[16]{};
                     std::memcpy(m, buf.data() + off, 64);
 
-                    // Row 3 xyz equals camera forward unit vector; row 0 z == 0 (no roll); row 1 z > 0.5 (1/tan(fovY/2))
-                    if (std::fabs(m[12] - fx) < 0.015f &&
-                        std::fabs(m[13] - fy) < 0.015f &&
-                        std::fabs(m[14] - fz) < 0.015f &&
-                        std::fabs(m[2]) < 0.02f &&
-                        std::isfinite(m[6]) && m[6] > 0.4f && m[6] < 5.0f &&
-                        std::isfinite(m[15])) {
+                    if (std::fabs(m[12] - fx) >= 0.015f ||
+                        std::fabs(m[13] - fy) >= 0.015f ||
+                        std::fabs(m[14] - fz) >= 0.015f ||
+                        std::fabs(m[2]) >= 0.02f ||
+                        !std::isfinite(m[6]) || m[6] <= 0.4f || m[6] >= 5.0f ||
+                        !std::isfinite(m[15])) {
+                        continue;
+                    }
+                    float n0 = m[0] * m[0] + m[1] * m[1] + m[2] * m[2];
+                    float n1 = m[4] * m[4] + m[5] * m[5] + m[6] * m[6];
+                    float dot01 = m[0] * m[4] + m[1] * m[5] + m[2] * m[6];
+                    float dot03 = m[0] * m[12] + m[1] * m[13] + m[2] * m[14];
+                    float dot13 = m[4] * m[12] + m[5] * m[13] + m[6] * m[14];
+                    if (n0 > 0.1f && n0 < 25.0f &&
+                        n1 > 0.2f && n1 < 25.0f &&
+                        std::fabs(dot01) < 0.05f &&
+                        std::fabs(dot03) < 0.05f &&
+                        std::fabs(dot13) < 0.05f) {
                         out.view_matrix_rva = static_cast<uint32_t>(sec.va + off);
                         e.found = true;
                         e.rva = *out.view_matrix_rva;
@@ -260,7 +318,7 @@ void discover_view_matrix(
                 }
             }
         }
-    } else {
+    } else if (!out.view_matrix_rva) {
         e.contextual_wait = true;
         e.preview = "Needs spawned LocalPawn";
     }

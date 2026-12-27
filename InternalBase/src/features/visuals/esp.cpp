@@ -1,6 +1,7 @@
 #include "features/visuals/esp.hpp"
 #include "hooks/hooks.hpp"
 #include "core/memory.hpp"
+#include "core/profiler.hpp"
 #include "math/math.hpp"
 #include "sdk/sdk.hpp"
 #include "ui/menu.hpp"
@@ -34,13 +35,14 @@ void init_esp() {
 void render_esp() {
     const auto& cfg = ui::g_cfg;
     if (!cfg.esp_enabled) return;
+    CS2_PROFILE_SCOPE("ESP::render");
 
-    auto* ent_sys = sdk::CGameEntitySystem::Instance();
-    auto* local_ctrl = sdk::CGameEntitySystem::GetLocalPlayerController();
-    auto* local_pawn = sdk::CGameEntitySystem::GetLocalPlayerPawn();
-    if (!ent_sys || !local_ctrl) return;
+    const auto snap = sdk::EntityCache::snapshot();
+    if (!snap.local_controller || snap.players.empty()) return;
 
-    sdk::Offsets::resolve_dynamic(local_pawn);
+    if (!sdk::Offsets::client_dll::dwViewMatrix) {
+        sdk::Offsets::resolve_dynamic(snap.local_pawn);
+    }
     if (!sdk::Offsets::client_dll::dwViewMatrix) return;
 
     const auto vm = core::read_mem<math::ViewMatrix4x4>(sdk::Offsets::client_dll::dwViewMatrix);
@@ -50,24 +52,11 @@ void render_esp() {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     if (!dl) return;
 
-    uint8_t local_team = local_pawn ? local_pawn->GetTeamNum() : local_ctrl->GetTeamNum();
-    math::Vec3 local_origin = local_pawn ? local_pawn->GetOrigin() : math::Vec3{};
+    for (const auto& player : snap.players) {
+        if (!player.alive || player.dormant) continue;
+        if (cfg.esp_team_check && snap.local_team != 0 && player.team == snap.local_team) continue;
 
-    for (int i = 1; i <= 64; ++i) {
-        auto* ctrl = ent_sys->GetEntityByIndex<sdk::CCSPlayerController>(i);
-        if (!ctrl || ctrl == local_ctrl || ctrl->IsLocalPlayerController()) continue;
-
-        uint32_t pawn_handle = ctrl->GetCSPlayerPawnHandle();
-        if (!pawn_handle || pawn_handle == 0xFFFFFFFF) pawn_handle = ctrl->GetPlayerPawnHandle();
-        auto* pawn = ent_sys->GetEntityFromHandle<sdk::C_CSPlayerPawn>(pawn_handle);
-        if (!pawn || pawn == local_pawn || !pawn->IsAlive()) continue;
-
-        if (auto* node = pawn->GetGameSceneNode(); node && node->IsDormant()) continue;
-
-        uint8_t team = pawn->GetTeamNum();
-        if (cfg.esp_team_check && local_team != 0 && team == local_team) continue;
-
-        math::Vec3 feet_world = pawn->GetOrigin();
+        math::Vec3 feet_world = player.origin;
         math::Vec3 head_world = feet_world + math::Vec3{0.0f, 0.0f, 72.0f};
 
         math::Vec2 feet_scr{}, head_scr{};
@@ -83,7 +72,7 @@ void render_esp() {
         float top = head_scr.y;
         float bottom = feet_scr.y;
 
-        ImU32 box_col = (team == 2) ? IM_COL32(255, 165, 65, 255) : IM_COL32(91, 141, 255, 255);
+        ImU32 box_col = (player.team == 2) ? IM_COL32(255, 165, 65, 255) : IM_COL32(91, 141, 255, 255);
 
         if (cfg.esp_box) {
             dl->AddRect(ImVec2(left - 1.0f, top - 1.0f), ImVec2(right + 1.0f, bottom + 1.0f), IM_COL32(0, 0, 0, 200));
@@ -91,28 +80,25 @@ void render_esp() {
         }
 
         if (cfg.esp_health_bar) {
-            int hp = pawn->GetHealth();
-            int max_hp = std::max(100, pawn->GetMaxHealth());
-            float frac = std::clamp(static_cast<float>(hp) / static_cast<float>(max_hp), 0.0f, 1.0f);
+            float frac = std::clamp(static_cast<float>(player.health) / static_cast<float>(std::max(1, player.max_health)),
+                                    0.0f, 1.0f);
             float bar_x = left - 6.0f;
             float fill_h = box_h * frac;
 
             dl->AddRectFilled(ImVec2(bar_x - 1.0f, top - 1.0f), ImVec2(bar_x + 3.0f, bottom + 1.0f), IM_COL32(0, 0, 0, 200));
-            dl->AddRectFilled(ImVec2(bar_x, bottom - fill_h), ImVec2(bar_x + 2.0f, bottom), health_color(hp, max_hp));
+            dl->AddRectFilled(ImVec2(bar_x, bottom - fill_h), ImVec2(bar_x + 2.0f, bottom),
+                              health_color(player.health, player.max_health));
         }
 
-        if (cfg.esp_name) {
-            std::string name = ctrl->GetPlayerName();
-            if (!name.empty()) {
-                ImVec2 tsz = ImGui::CalcTextSize(name.c_str());
-                draw_outlined_text(dl, ImVec2(feet_scr.x - tsz.x * 0.5f, top - tsz.y - 3.0f),
-                                   IM_COL32(240, 244, 248, 255), name.c_str());
-            }
+        if (cfg.esp_name && !player.name.empty()) {
+            ImVec2 tsz = ImGui::CalcTextSize(player.name.c_str());
+            draw_outlined_text(dl, ImVec2(feet_scr.x - tsz.x * 0.5f, top - tsz.y - 3.0f),
+                               IM_COL32(240, 244, 248, 255), player.name.c_str());
         }
 
         float bottom_y = bottom + 2.0f;
         if (cfg.esp_distance) {
-            int dist_m = static_cast<int>(local_origin.dist_to(feet_world) * 0.01905f);
+            int dist_m = static_cast<int>(snap.local_origin.dist_to(feet_world) * 0.01905f);
             char buf[24]{};
             std::snprintf(buf, sizeof(buf), "%dm", dist_m);
             ImVec2 tsz = ImGui::CalcTextSize(buf);
@@ -121,15 +107,12 @@ void render_esp() {
             bottom_y += tsz.y + 1.0f;
         }
 
-        if (cfg.esp_armor) {
-            int ap = pawn->GetArmorValue();
-            if (ap > 0) {
-                char buf[24]{};
-                std::snprintf(buf, sizeof(buf), "AP:%d", ap);
-                ImVec2 tsz = ImGui::CalcTextSize(buf);
-                draw_outlined_text(dl, ImVec2(feet_scr.x - tsz.x * 0.5f, bottom_y),
-                                   IM_COL32(120, 190, 255, 255), buf);
-            }
+        if (cfg.esp_armor && player.armor > 0) {
+            char buf[24]{};
+            std::snprintf(buf, sizeof(buf), "AP:%d%s", player.armor, player.has_helmet ? "+H" : "");
+            ImVec2 tsz = ImGui::CalcTextSize(buf);
+            draw_outlined_text(dl, ImVec2(feet_scr.x - tsz.x * 0.5f, bottom_y),
+                               IM_COL32(120, 190, 255, 255), buf);
         }
 
         if (cfg.esp_snaplines) {

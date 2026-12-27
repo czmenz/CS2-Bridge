@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(CS2BridgeInternalBase VERSION 0.1.0 LANGUAGES C CXX)
+project(CS2BridgeInternalBase VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,8 +27,10 @@ set(MINHOOK_SOURCES
 set(INTERNAL_SOURCES
     "src/main.cpp"
     "src/core/memory.cpp"
+    "src/core/crash_handler.cpp"
     "src/core/pattern_scanner.cpp"
     "src/core/hook_manager.cpp"
+    "src/core/profiler.cpp"
     "src/sdk/scanner/rtti.cpp"
     "src/sdk/scanner/vtable_scanner.cpp"
     "src/sdk/scanner/schema_manager.cpp"
@@ -38,6 +40,14 @@ set(INTERNAL_SOURCES
     "src/sdk/offsets/offsets.cpp"
     "src/sdk/patterns/patterns.cpp"
     "src/sdk/input/input.cpp"
+    "src/sdk/entities/c_cs_player_pawn.cpp"
+    "src/sdk/structs/entity_cache.cpp"
+    "src/sdk/structs/hitbox_db.cpp"
+    "src/sdk/structs/weapon_db.cpp"
+    "src/sdk/structs/damage.cpp"
+    "src/sdk/events/event_manager.cpp"
+    "src/sdk/console/console.cpp"
+    "src/sdk/console/chat.cpp"
     "src/hooks/hooks.cpp"
     "src/ui/menu.cpp"
     "src/features/combat/aimbot.cpp"
