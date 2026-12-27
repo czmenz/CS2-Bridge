@@ -184,6 +184,20 @@ void BridgeApp::tick_and_poll() {
                 inputsystem_discovery_ = {};
                 matchmaking_discovery_ = {};
                 soundsystem_discovery_ = {};
+                engine2_discovery_ = {};
+                schemasystem_discovery_ = {};
+                networksystem_discovery_ = {};
+                resourcesystem_discovery_ = {};
+                vphysics2_discovery_ = {};
+                tier0_discovery_ = {};
+                panorama_discovery_ = {};
+                rendersystemdx11_discovery_ = {};
+                materialsystem2_discovery_ = {};
+                scenesystem_discovery_ = {};
+                worldrenderer_discovery_ = {};
+                animationsystem_discovery_ = {};
+                particles_discovery_ = {};
+                localize_discovery_ = {};
                 cached_pid_ = 0;
                 cached_client_base_ = 0;
                 rescan_requested_.store(true);
@@ -205,6 +219,20 @@ void BridgeApp::tick_and_poll() {
             snapshot_.input_telemetry = copy.input_telemetry;
             snapshot_.mm_telemetry = copy.mm_telemetry;
             snapshot_.sound_telemetry = copy.sound_telemetry;
+            snapshot_.engine2_telemetry = copy.engine2_telemetry;
+            snapshot_.schemasystem_telemetry = copy.schemasystem_telemetry;
+            snapshot_.networksystem_telemetry = copy.networksystem_telemetry;
+            snapshot_.resourcesystem_telemetry = copy.resourcesystem_telemetry;
+            snapshot_.vphysics2_telemetry = copy.vphysics2_telemetry;
+            snapshot_.tier0_telemetry = copy.tier0_telemetry;
+            snapshot_.panorama_telemetry = copy.panorama_telemetry;
+            snapshot_.rendersystemdx11_telemetry = copy.rendersystemdx11_telemetry;
+            snapshot_.materialsystem2_telemetry = copy.materialsystem2_telemetry;
+            snapshot_.scenesystem_telemetry = copy.scenesystem_telemetry;
+            snapshot_.worldrenderer_telemetry = copy.worldrenderer_telemetry;
+            snapshot_.animationsystem_telemetry = copy.animationsystem_telemetry;
+            snapshot_.particles_telemetry = copy.particles_telemetry;
+            snapshot_.localize_telemetry = copy.localize_telemetry;
             snapshot_.status_text = copy.status_text;
         }
         if (state_dropped) {
@@ -223,6 +251,20 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
     inputsystem_discovery_ = {};
     matchmaking_discovery_ = {};
     soundsystem_discovery_ = {};
+    engine2_discovery_ = {};
+    schemasystem_discovery_ = {};
+    networksystem_discovery_ = {};
+    resourcesystem_discovery_ = {};
+    vphysics2_discovery_ = {};
+    tier0_discovery_ = {};
+    panorama_discovery_ = {};
+    rendersystemdx11_discovery_ = {};
+    materialsystem2_discovery_ = {};
+    scenesystem_discovery_ = {};
+    worldrenderer_discovery_ = {};
+    animationsystem_discovery_ = {};
+    particles_discovery_ = {};
+    localize_discovery_ = {};
 
     auto pid_opt = cs2::core::ProcessReader::find_process_id(L"cs2.exe");
     if (!pid_opt) {
@@ -328,6 +370,18 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
     inputsystem_mod_ = find_loaded("inputsystem.dll");
     matchmaking_mod_ = find_loaded("matchmaking.dll");
     soundsystem_mod_ = find_loaded("soundsystem.dll");
+    engine2_mod_ = find_loaded("engine2.dll");
+    networksystem_mod_ = find_loaded("networksystem.dll");
+    resourcesystem_mod_ = find_loaded("resourcesystem.dll");
+    vphysics2_mod_ = find_loaded("vphysics2.dll");
+    panorama_mod_ = find_loaded("panorama.dll");
+    rendersystemdx11_mod_ = find_loaded("rendersystemdx11.dll");
+    materialsystem2_mod_ = find_loaded("materialsystem2.dll");
+    scenesystem_mod_ = find_loaded("scenesystem.dll");
+    worldrenderer_mod_ = find_loaded("worldrenderer.dll");
+    animationsystem_mod_ = find_loaded("animationsystem.dll");
+    particles_mod_ = find_loaded("particles.dll");
+    localize_mod_ = find_loaded("localize.dll");
 
     if (inputsystem_mod_) {
         inputsystem_discovery_ = cs2::modules::inputsystem::discover_inputsystem_module(
@@ -372,6 +426,78 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
                               std::to_string(snap.soundsystem.globals.size()) + " globals, " +
                               std::to_string(snap.soundsystem.interfaces.size()) + " interfaces.");
         }
+    }
+
+    if (engine2_mod_) {
+        engine2_discovery_ = cs2::modules::engine2::discover_engine2_module(
+            reader_, *engine2_mod_, sec_cache_);
+        snap.engine2 = engine2_discovery_;
+        size_t e2_found = 0;
+        for (const auto& g : snap.engine2.globals) {
+            if (g.found) ++e2_found;
+        }
+        if (!quiet) {
+            add_log(snap, "engine2.dll scan complete: " + std::to_string(e2_found) + "/" +
+                              std::to_string(snap.engine2.globals.size()) + " globals, " +
+                              std::to_string(snap.engine2.interfaces.size()) + " interfaces.");
+        }
+    }
+
+    if (schema_mod_) {
+        schemasystem_discovery_ = cs2::modules::schemasystem::discover_schemasystem_module(
+            reader_, *schema_mod_, sec_cache_);
+        snap.schemasystem = schemasystem_discovery_;
+    }
+    if (networksystem_mod_) {
+        networksystem_discovery_ = cs2::modules::networksystem::discover_networksystem_module(
+            reader_, *networksystem_mod_, sec_cache_);
+        snap.networksystem = networksystem_discovery_;
+    }
+    if (resourcesystem_mod_) {
+        resourcesystem_discovery_ = cs2::modules::resourcesystem::discover_resourcesystem_module(
+            reader_, *resourcesystem_mod_, sec_cache_);
+        snap.resourcesystem = resourcesystem_discovery_;
+    }
+    if (vphysics2_mod_) {
+        vphysics2_discovery_ = cs2::modules::vphysics2::discover_vphysics2_module(
+            reader_, *vphysics2_mod_, sec_cache_);
+        snap.vphysics2 = vphysics2_discovery_;
+    }
+    if (tier0_mod_) {
+        tier0_discovery_ = cs2::modules::tier0::discover_tier0_module(reader_, *tier0_mod_, sec_cache_);
+        snap.tier0 = tier0_discovery_;
+    }
+    if (panorama_mod_) {
+        panorama_discovery_ = cs2::modules::panorama::discover_panorama_module(reader_, *panorama_mod_, sec_cache_);
+        snap.panorama = panorama_discovery_;
+    }
+    if (rendersystemdx11_mod_) {
+        rendersystemdx11_discovery_ = cs2::modules::rendersystemdx11::discover_rendersystemdx11_module(reader_, *rendersystemdx11_mod_, sec_cache_);
+        snap.rendersystemdx11 = rendersystemdx11_discovery_;
+    }
+    if (materialsystem2_mod_) {
+        materialsystem2_discovery_ = cs2::modules::materialsystem2::discover_materialsystem2_module(reader_, *materialsystem2_mod_, sec_cache_);
+        snap.materialsystem2 = materialsystem2_discovery_;
+    }
+    if (scenesystem_mod_) {
+        scenesystem_discovery_ = cs2::modules::scenesystem::discover_scenesystem_module(reader_, *scenesystem_mod_, sec_cache_);
+        snap.scenesystem = scenesystem_discovery_;
+    }
+    if (worldrenderer_mod_) {
+        worldrenderer_discovery_ = cs2::modules::worldrenderer::discover_worldrenderer_module(reader_, *worldrenderer_mod_, sec_cache_);
+        snap.worldrenderer = worldrenderer_discovery_;
+    }
+    if (animationsystem_mod_) {
+        animationsystem_discovery_ = cs2::modules::animationsystem::discover_animationsystem_module(reader_, *animationsystem_mod_, sec_cache_);
+        snap.animationsystem = animationsystem_discovery_;
+    }
+    if (particles_mod_) {
+        particles_discovery_ = cs2::modules::particles::discover_particles_module(reader_, *particles_mod_, sec_cache_);
+        snap.particles = particles_discovery_;
+    }
+    if (localize_mod_) {
+        localize_discovery_ = cs2::modules::localize::discover_localize_module(reader_, *localize_mod_, sec_cache_);
+        snap.localize = localize_discovery_;
     }
 
     if (!client_mod_ || !schema_mod_) {
@@ -467,6 +593,20 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
     append_vtables(inputsystem_mod_, snap.inputsystem.interfaces);
     append_vtables(matchmaking_mod_, snap.matchmaking.interfaces);
     append_vtables(soundsystem_mod_, snap.soundsystem.interfaces);
+    append_vtables(engine2_mod_, snap.engine2.interfaces);
+    append_vtables(schema_mod_, snap.schemasystem.interfaces);
+    append_vtables(networksystem_mod_, snap.networksystem.interfaces);
+    append_vtables(resourcesystem_mod_, snap.resourcesystem.interfaces);
+    append_vtables(vphysics2_mod_, snap.vphysics2.interfaces);
+    append_vtables(tier0_mod_, snap.tier0.interfaces);
+    append_vtables(panorama_mod_, snap.panorama.interfaces);
+    append_vtables(rendersystemdx11_mod_, snap.rendersystemdx11.interfaces);
+    append_vtables(materialsystem2_mod_, snap.materialsystem2.interfaces);
+    append_vtables(scenesystem_mod_, snap.scenesystem.interfaces);
+    append_vtables(worldrenderer_mod_, snap.worldrenderer.interfaces);
+    append_vtables(animationsystem_mod_, snap.animationsystem.interfaces);
+    append_vtables(particles_mod_, snap.particles.interfaces);
+    append_vtables(localize_mod_, snap.localize.interfaces);
 
     size_t found_cnt = 0;
     for (const auto& g : snap.client.globals) {
@@ -508,6 +648,53 @@ void BridgeApp::update_telemetry(BridgeSnapshot& snap) {
         snap.sound_telemetry = cs2::modules::soundsystem::poll_soundsystem_telemetry(
             reader_, *soundsystem_mod_, soundsystem_discovery_);
     }
+
+    if (!engine2_mod_) {
+        snap.engine2_telemetry = {};
+    } else {
+        snap.engine2_telemetry = cs2::modules::engine2::poll_engine2_telemetry(
+            reader_, *engine2_mod_, engine2_discovery_);
+    }
+
+    snap.schemasystem_telemetry = schema_mod_
+        ? cs2::modules::schemasystem::poll_schemasystem_telemetry(reader_, *schema_mod_, schemasystem_discovery_)
+        : cs2::modules::schemasystem::SchemaSystemTelemetry{};
+    snap.networksystem_telemetry = networksystem_mod_
+        ? cs2::modules::networksystem::poll_networksystem_telemetry(reader_, *networksystem_mod_, networksystem_discovery_)
+        : cs2::modules::networksystem::NetworkSystemTelemetry{};
+    snap.resourcesystem_telemetry = resourcesystem_mod_
+        ? cs2::modules::resourcesystem::poll_resourcesystem_telemetry(reader_, *resourcesystem_mod_, resourcesystem_discovery_)
+        : cs2::modules::resourcesystem::ResourceSystemTelemetry{};
+    snap.vphysics2_telemetry = vphysics2_mod_
+        ? cs2::modules::vphysics2::poll_vphysics2_telemetry(reader_, *vphysics2_mod_, vphysics2_discovery_)
+        : cs2::modules::vphysics2::VPhysics2Telemetry{};
+    snap.tier0_telemetry = tier0_mod_
+        ? cs2::modules::tier0::poll_tier0_telemetry(reader_, *tier0_mod_, tier0_discovery_)
+        : cs2::modules::tier0::Tier0Telemetry{};
+    snap.panorama_telemetry = panorama_mod_
+        ? cs2::modules::panorama::poll_panorama_telemetry(reader_, *panorama_mod_, panorama_discovery_)
+        : cs2::modules::panorama::PanoramaTelemetry{};
+    snap.rendersystemdx11_telemetry = rendersystemdx11_mod_
+        ? cs2::modules::rendersystemdx11::poll_rendersystemdx11_telemetry(reader_, *rendersystemdx11_mod_, rendersystemdx11_discovery_)
+        : cs2::modules::rendersystemdx11::RenderSystemTelemetry{};
+    snap.materialsystem2_telemetry = materialsystem2_mod_
+        ? cs2::modules::materialsystem2::poll_materialsystem2_telemetry(reader_, *materialsystem2_mod_, materialsystem2_discovery_)
+        : cs2::modules::materialsystem2::MaterialSystemTelemetry{};
+    snap.scenesystem_telemetry = scenesystem_mod_
+        ? cs2::modules::scenesystem::poll_scenesystem_telemetry(reader_, *scenesystem_mod_, scenesystem_discovery_)
+        : cs2::modules::scenesystem::SceneSystemTelemetry{};
+    snap.worldrenderer_telemetry = worldrenderer_mod_
+        ? cs2::modules::worldrenderer::poll_worldrenderer_telemetry(reader_, *worldrenderer_mod_, worldrenderer_discovery_)
+        : cs2::modules::worldrenderer::WorldRendererTelemetry{};
+    snap.animationsystem_telemetry = animationsystem_mod_
+        ? cs2::modules::animationsystem::poll_animationsystem_telemetry(reader_, *animationsystem_mod_, animationsystem_discovery_)
+        : cs2::modules::animationsystem::AnimationSystemTelemetry{};
+    snap.particles_telemetry = particles_mod_
+        ? cs2::modules::particles::poll_particles_telemetry(reader_, *particles_mod_, particles_discovery_)
+        : cs2::modules::particles::ParticlesTelemetry{};
+    snap.localize_telemetry = localize_mod_
+        ? cs2::modules::localize::poll_localize_telemetry(reader_, *localize_mod_, localize_discovery_)
+        : cs2::modules::localize::LocalizeTelemetry{};
 }
 
 } // namespace cs2::app

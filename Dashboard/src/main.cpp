@@ -229,6 +229,44 @@ int run_cli_mode() {
                     static_cast<unsigned long long>(iface.instance_ptr));
     }
 
+    std::printf("\nengine2.dll Dynamic Globals (%zu):\n", snap.engine2.globals.size());
+    for (const auto& g : snap.engine2.globals) {
+        std::printf("  %-38s %s rva=0x%X (%s)\n",
+                    g.name.c_str(),
+                    g.found ? "FOUND" : "MISS ",
+                    g.rva,
+                    g.preview.c_str());
+    }
+    std::printf("\nengine2.dll Interfaces (%zu):\n", snap.engine2.interfaces.size());
+    for (const auto& iface : snap.engine2.interfaces) {
+        std::printf("  %-36s rva=0x%X ptr=0x%llX\n",
+                    iface.name.c_str(),
+                    iface.rva,
+                    static_cast<unsigned long long>(iface.instance_ptr));
+    }
+
+    auto print_mod = [](const char* mod_name, const auto& r) {
+        std::printf("\n%s Dynamic Globals (%zu):\n", mod_name, r.globals.size());
+        for (const auto& g : r.globals) {
+            std::printf("  %-38s %s rva=0x%X (%s)\n",
+                        g.name.c_str(), g.found ? "FOUND" : "MISS ", g.rva, g.preview.c_str());
+        }
+    };
+    print_mod("schemasystem.dll", snap.schemasystem);
+    print_mod("networksystem.dll", snap.networksystem);
+    print_mod("resourcesystem.dll", snap.resourcesystem);
+    print_mod("vphysics2.dll", snap.vphysics2);
+    print_mod("tier0.dll", snap.tier0);
+    std::printf("  tier0.dll ConVars dumped: %zu\n", snap.tier0.convars.size());
+    print_mod("panorama.dll", snap.panorama);
+    print_mod("rendersystemdx11.dll", snap.rendersystemdx11);
+    print_mod("materialsystem2.dll", snap.materialsystem2);
+    print_mod("scenesystem.dll", snap.scenesystem);
+    print_mod("worldrenderer.dll", snap.worldrenderer);
+    print_mod("animationsystem.dll", snap.animationsystem);
+    print_mod("particles.dll", snap.particles);
+    print_mod("localize.dll", snap.localize);
+
     std::printf("\nclient.dll Dynamic Globals (%zu):\n", snap.client.globals.size());
     for (const auto& g : snap.client.globals) {
         std::printf("  %-38s %s rva=0x%X (%s)\n",

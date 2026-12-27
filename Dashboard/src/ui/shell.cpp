@@ -11,7 +11,7 @@ namespace cs2::ui {
 
 namespace {
 
-constexpr const char* kDashboardBuildVersion = "0.1.2";
+constexpr const char* kDashboardBuildVersion = "0.2.0";
 
 void render_sidebar(
     const cs2::app::BridgeSnapshot& snap,
@@ -67,10 +67,10 @@ void render_sidebar(
 
     ImGui::Dummy(ImVec2(0, 4));
 
-    // Fixed navigation groups with smooth height & fade collapse animation
+    // Collapsible navigation groups with invisible mouse-wheel scrolling
     float footer_h = 38.0f;
-    ImGui::BeginChild("##NavScroll", ImVec2(0, -footer_h), ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 0.0f);
+    ImGui::BeginChild("##NavScroll", ImVec2(0, -footer_h), ImGuiChildFlags_None);
 
     auto group_height = [](int items) -> float {
         return static_cast<float>(items) * 34.0f + static_cast<float>(std::max(0, items - 1)) * 8.0f;
@@ -113,7 +113,7 @@ void render_sidebar(
 
     ImGui::Dummy(ImVec2(0, 2));
     float p_mods = widgets::animated_collapsible_group_progress(state, "grp_mods", "MODULES", &state.grp_modules_open);
-    if (begin_clipped_group(p_mods, 4, grp_start, grp_h)) {
+    if (begin_clipped_group(p_mods, 18, grp_start, grp_h)) {
         size_t cl_found = 0;
         for (const auto& g : snap.client.globals) {
             if (g.found) ++cl_found;
@@ -157,12 +157,48 @@ void render_sidebar(
                                       state.active_page == PageId::SoundSystem, snd_badge)) {
             state.switch_page(PageId::SoundSystem);
         }
+
+        size_t e2_found = 0;
+        for (const auto& g : snap.engine2.globals) {
+            if (g.found) ++e2_found;
+        }
+        char e2_badge[24]{};
+        std::snprintf(e2_badge, sizeof(e2_badge), "%zu/%zu", e2_found, snap.engine2.globals.size());
+        if (widgets::sidebar_nav_item(state, "nav_engine2", ICON_FA_CUBE, "engine2.dll",
+                                      state.active_page == PageId::Engine2, e2_badge)) {
+            state.switch_page(PageId::Engine2);
+        }
+
+        auto mod_nav = [&](const char* id, const char* label, PageId pid, const auto& res) {
+            size_t f = 0;
+            for (const auto& g : res.globals) {
+                if (g.found) ++f;
+            }
+            char b[24]{};
+            std::snprintf(b, sizeof(b), "%zu/%zu", f, res.globals.size());
+            if (widgets::sidebar_nav_item(state, id, ICON_FA_CUBE, label, state.active_page == pid, b)) {
+                state.switch_page(pid);
+            }
+        };
+        mod_nav("nav_schemasys", "schemasystem.dll", PageId::SchemaSystem, snap.schemasystem);
+        mod_nav("nav_netsys", "networksystem.dll", PageId::NetworkSystem, snap.networksystem);
+        mod_nav("nav_ressys", "resourcesystem.dll", PageId::ResourceSystem, snap.resourcesystem);
+        mod_nav("nav_vphys", "vphysics2.dll", PageId::VPhysics2, snap.vphysics2);
+        mod_nav("nav_tier0", "tier0.dll", PageId::Tier0, snap.tier0);
+        mod_nav("nav_pan", "panorama.dll", PageId::Panorama, snap.panorama);
+        mod_nav("nav_rdx11", "rendersystemdx11.dll", PageId::RenderSystemDX11, snap.rendersystemdx11);
+        mod_nav("nav_mat2", "materialsystem2.dll", PageId::MaterialSystem2, snap.materialsystem2);
+        mod_nav("nav_scene", "scenesystem.dll", PageId::SceneSystem, snap.scenesystem);
+        mod_nav("nav_wr", "worldrenderer.dll", PageId::WorldRenderer, snap.worldrenderer);
+        mod_nav("nav_anim", "animationsystem.dll", PageId::AnimationSystem, snap.animationsystem);
+        mod_nav("nav_part", "particles.dll", PageId::Particles, snap.particles);
+        mod_nav("nav_loc", "localize.dll", PageId::Localize, snap.localize);
         end_clipped_group(grp_start, grp_h);
     }
 
     ImGui::Dummy(ImVec2(0, 2));
     float p_insp = widgets::animated_collapsible_group_progress(state, "grp_insp", "LIVE INSPECTOR", &state.grp_inspector_open);
-    if (begin_clipped_group(p_insp, 5, grp_start, grp_h)) {
+    if (begin_clipped_group(p_insp, 6, grp_start, grp_h)) {
         if (widgets::sidebar_nav_item(state, "nav_tel", ICON_FA_HEART_PULSE, "Live Telemetry",
                                       state.active_page == PageId::Telemetry)) {
             state.switch_page(PageId::Telemetry);
@@ -180,6 +216,13 @@ void render_sidebar(
                                       state.active_page == PageId::VTables,
                                       !snap.vtables.empty() ? vt_badge : nullptr)) {
             state.switch_page(PageId::VTables);
+        }
+        char cv_badge[24]{};
+        std::snprintf(cv_badge, sizeof(cv_badge), "%zu", snap.tier0.convars.size());
+        if (widgets::sidebar_nav_item(state, "nav_convars", ICON_FA_SLIDERS, "ConVar Explorer",
+                                      state.active_page == PageId::ConVars,
+                                      !snap.tier0.convars.empty() ? cv_badge : nullptr)) {
+            state.switch_page(PageId::ConVars);
         }
         char tst_badge[24]{};
         if (state.test_report.has_run) {
@@ -202,6 +245,7 @@ void render_sidebar(
     }
 
     ImGui::EndChild();
+    ImGui::PopStyleVar();
 
     // Bottom build version & build date footer
     ImGui::Separator();
@@ -250,9 +294,24 @@ void render_active_page(
     case PageId::InputSystem: pages::render_inputsystem_page(snap, state); break;
     case PageId::Matchmaking: pages::render_matchmaking_page(snap, state); break;
     case PageId::SoundSystem: pages::render_soundsystem_page(snap, state); break;
+    case PageId::Engine2:        pages::render_engine2_page(snap, state); break;
+    case PageId::SchemaSystem:   pages::render_schemasystem_page(snap, state); break;
+    case PageId::NetworkSystem:  pages::render_networksystem_page(snap, state); break;
+    case PageId::ResourceSystem: pages::render_resourcesystem_page(snap, state); break;
+    case PageId::VPhysics2:        pages::render_vphysics2_page(snap, state); break;
+    case PageId::Tier0:            pages::render_tier0_page(snap, state); break;
+    case PageId::Panorama:         pages::render_panorama_page(snap, state); break;
+    case PageId::RenderSystemDX11: pages::render_rendersystemdx11_page(snap, state); break;
+    case PageId::MaterialSystem2:  pages::render_materialsystem2_page(snap, state); break;
+    case PageId::SceneSystem:      pages::render_scenesystem_page(snap, state); break;
+    case PageId::WorldRenderer:    pages::render_worldrenderer_page(snap, state); break;
+    case PageId::AnimationSystem:  pages::render_animationsystem_page(snap, state); break;
+    case PageId::Particles:        pages::render_particles_page(snap, state); break;
+    case PageId::Localize:         pages::render_localize_page(snap, state); break;
     case PageId::Telemetry:   pages::render_telemetry_page(snap, state); break;
     case PageId::Schema:      pages::render_schema_page(app, snap, state); break;
     case PageId::VTables:     pages::render_vtables_page(snap, state); break;
+    case PageId::ConVars:     pages::render_convars_page(snap, state); break;
     case PageId::Testing:     pages::render_testing_page(snap, state); break;
     case PageId::Logs:        pages::render_logs_page(snap, state); break;
     }

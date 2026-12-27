@@ -206,6 +206,91 @@ TestSuiteReport run_full_dashboard_tests(const BridgeSnapshot& snap) {
                  TestStatus::Fail, remote_ok ? "Invalid SoundSystem vtable" : "OpenProcess failed");
     }
 
+    // 7. engine2.dll
+    for (const auto& g : snap.engine2.globals) {
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf), "0x%X | %s", g.rva, g.preview.c_str());
+        add_case(rep, "engine2.dll", g.name, g.found ? TestStatus::Pass : TestStatus::Fail,
+                 g.found ? buf : "Missing");
+    }
+    {
+        const auto& et = snap.engine2_telemetry;
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf), "Build=%u %ux%u SignOn=%d Tick=%d",
+                      et.build_number, et.window_width, et.window_height, et.signon_state, et.client_tick);
+        add_case(rep, "engine2.dll", "Live Engine2 & NetworkGameClient",
+                 (et.e2c_vt_valid && et.ngc_found) ? TestStatus::Pass : TestStatus::Fail, buf);
+    }
+
+    // 8. schemasystem, networksystem, resourcesystem, vphysics2
+    for (const auto& g : snap.schemasystem.globals) {
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf), "0x%X | %s", g.rva, g.preview.c_str());
+        add_case(rep, "schemasystem.dll", g.name, g.found ? TestStatus::Pass : TestStatus::Fail,
+                 g.found ? buf : "Missing");
+    }
+    add_case(rep, "schemasystem.dll", "schemasystem.dll VTable",
+             snap.schemasystem_telemetry.vtable_valid ? TestStatus::Pass : TestStatus::Fail,
+             snap.schemasystem_telemetry.vtable_valid ? "Valid" : "Invalid");
+
+    for (const auto& g : snap.networksystem.globals) {
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf), "0x%X | %s", g.rva, g.preview.c_str());
+        add_case(rep, "networksystem.dll", g.name, g.found ? TestStatus::Pass : TestStatus::Fail,
+                 g.found ? buf : "Missing");
+    }
+    {
+        char vbuf[64]{};
+        std::snprintf(vbuf, sizeof(vbuf), "%zu/%zu vtables valid",
+                      snap.networksystem_telemetry.valid_vtables, snap.networksystem_telemetry.total_globals);
+        add_case(rep, "networksystem.dll", "networksystem.dll VTables",
+                 snap.networksystem_telemetry.all_valid ? TestStatus::Pass : TestStatus::Fail, vbuf);
+    }
+
+    for (const auto& g : snap.resourcesystem.globals) {
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf), "0x%X | %s", g.rva, g.preview.c_str());
+        add_case(rep, "resourcesystem.dll", g.name, g.found ? TestStatus::Pass : TestStatus::Fail,
+                 g.found ? buf : "Missing");
+    }
+    add_case(rep, "resourcesystem.dll", "resourcesystem.dll VTable",
+             snap.resourcesystem_telemetry.vtable_valid ? TestStatus::Pass : TestStatus::Fail,
+             snap.resourcesystem_telemetry.vtable_valid ? "Valid" : "Invalid");
+
+    for (const auto& g : snap.vphysics2.globals) {
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf), "0x%X | %s", g.rva, g.preview.c_str());
+        add_case(rep, "vphysics2.dll", g.name, g.found ? TestStatus::Pass : TestStatus::Fail,
+                 g.found ? buf : "Missing");
+    }
+    add_case(rep, "vphysics2.dll", "vphysics2.dll VTable",
+             snap.vphysics2_telemetry.vtable_valid ? TestStatus::Pass : TestStatus::Fail,
+             snap.vphysics2_telemetry.vtable_valid ? "Valid" : "Invalid");
+
+    // 9. Remaining 9 modules
+    auto check_mod_globals = [&](const char* mod_name, const auto& res, bool vt_ok) {
+        for (const auto& g : res.globals) {
+            char buf[128]{};
+            std::snprintf(buf, sizeof(buf), "0x%X | %s", g.rva, g.preview.c_str());
+            add_case(rep, mod_name, g.name, g.found ? TestStatus::Pass : TestStatus::Fail,
+                     g.found ? buf : "Missing");
+        }
+        add_case(rep, mod_name, std::string(mod_name) + " VTable",
+                 vt_ok ? TestStatus::Pass : TestStatus::Fail, vt_ok ? "Valid" : "Invalid");
+    };
+    check_mod_globals("tier0.dll", snap.tier0, snap.tier0_telemetry.all_valid);
+    add_case(rep, "tier0.dll", "VEngineCvar007 ConVar Enumeration",
+             snap.tier0.convars.size() >= 1000 ? TestStatus::Pass : TestStatus::Fail,
+             std::to_string(snap.tier0.convars.size()) + " ConVars dumped");
+    check_mod_globals("panorama.dll", snap.panorama, snap.panorama_telemetry.vtable_valid);
+    check_mod_globals("rendersystemdx11.dll", snap.rendersystemdx11, snap.rendersystemdx11_telemetry.all_valid);
+    check_mod_globals("materialsystem2.dll", snap.materialsystem2, snap.materialsystem2_telemetry.all_valid);
+    check_mod_globals("scenesystem.dll", snap.scenesystem, snap.scenesystem_telemetry.all_valid);
+    check_mod_globals("worldrenderer.dll", snap.worldrenderer, snap.worldrenderer_telemetry.vtable_valid);
+    check_mod_globals("animationsystem.dll", snap.animationsystem, snap.animationsystem_telemetry.all_valid);
+    check_mod_globals("particles.dll", snap.particles, snap.particles_telemetry.vtable_valid);
+    check_mod_globals("localize.dll", snap.localize, snap.localize_telemetry.vtable_valid);
+
     QueryPerformanceCounter(&t1);
     rep.elapsed_ms = static_cast<double>(t1.QuadPart - t0.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
     return rep;

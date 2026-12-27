@@ -2,6 +2,24 @@
 
 All notable changes to **CS2-Bridge** (`Dashboard/` C++20 dynamic inspector & dumper) are documented in this file.
 
+## [0.2.0] - 2026-12-27
+
+### Added
+- **18 / 18 Core CS2 DLL Coverage:**
+  - Added dedicated per-module dumpers (`modules/<dll>/`) and inspector pages (`ui/pages/<dll>_page.cpp`) for all remaining 13 CS2 modules:
+    - **`engine2.dll`** (`dwBuildNumber`, `dwWindowWidth`, `dwWindowHeight`, `dwNetworkGameClient`, `CNetworkGameClient` sub-offsets `signOnState`, `maxClients`, `deltaTick`, `clientTickCount`, `isBackgroundMap`, `dwEngineToClient`, `dwSoundService`, `dwEngineServiceMgr`, 34 interfaces)
+    - **`schemasystem.dll`** (`dwSchemaSystem`), **`networksystem.dll`** (4 interfaces), **`resourcesystem.dll`** (`dwResourceSystem`), **`vphysics2.dll`** (`dwVPhysics2`)
+    - **`tier0.dll`** (`dwVEngineCvar`, `dwVProcessUtils`, `dwTestScriptMgr`, `dwVStringTokenSystem`), **`panorama.dll`** (`dwPanoramaUIEngine`), **`rendersystemdx11.dll`** (`dwRenderDeviceMgr`, `dwRenderDeviceMgrBackdoor`, `dwRenderUtils`)
+    - **`materialsystem2.dll`** (5 interfaces), **`scenesystem.dll`** (3 interfaces), **`worldrenderer.dll`** (`dwWorldRendererMgr`), **`animationsystem.dll`** (2 interfaces), **`particles.dll`** (`dwParticleSystemMgr`), **`localize.dll`** (`dwLocalize`)
+- **Live `ConVar Explorer` (`tier0.dll` & `LIVE INSPECTOR`):**
+  - Dynamically walks `VEngineCvar007` (`CUtlLinkedList<ConVarData*>`) to enumerate all 4,140+ live CS2 ConVars with type (`bool`, `int32`, `float`, `string`), live value, and description, searchable in real time.
+
+### Fixed & Improved
+- **Collapsible Sidebar & Invisible Mouse-Wheel Scroll (`shell.cpp`):**
+  - `MODULES` group starts collapsed by default and expands smoothly on click, with invisible mouse-wheel scrolling (`ScrollbarSize = 0.0f`) across all 18 modules.
+- **Progress Badge (`.github/badges/dll-progress.svg`):**
+  - Updated to `18 / 18 DLL Modules Complete`.
+
 ## [0.1.2] - 2026-12-27
 
 ### Added

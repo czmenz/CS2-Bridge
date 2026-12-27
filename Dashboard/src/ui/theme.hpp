@@ -18,11 +18,26 @@ enum class PageId : int {
     InputSystem = 3,
     Matchmaking = 4,
     SoundSystem = 5,
-    Telemetry = 6,
-    Schema = 7,
-    VTables = 8,
-    Testing = 9,
-    Logs = 10,
+    Engine2 = 6,
+    SchemaSystem = 7,
+    NetworkSystem = 8,
+    ResourceSystem = 9,
+    VPhysics2 = 10,
+    Tier0 = 11,
+    Panorama = 12,
+    RenderSystemDX11 = 13,
+    MaterialSystem2 = 14,
+    SceneSystem = 15,
+    WorldRenderer = 16,
+    AnimationSystem = 17,
+    Particles = 18,
+    Localize = 19,
+    Telemetry = 20,
+    Schema = 21,
+    VTables = 22,
+    ConVars = 23,
+    Testing = 24,
+    Logs = 25,
 };
 
 struct FontPalette {
@@ -62,7 +77,7 @@ struct DashboardUiState {
 
     // Collapsible sidebar groups
     bool grp_core_open = true;
-    bool grp_modules_open = true;
+    bool grp_modules_open = false;
     bool grp_inspector_open = true;
 
     // Sub-tabs & filters
@@ -71,6 +86,20 @@ struct DashboardUiState {
     int input_tab = 0;        // 0 = Globals & Telemetry, 1 = CreateInterface
     int mm_tab = 0;           // 0 = Globals & Telemetry, 1 = CreateInterface
     int sound_tab = 0;        // 0 = Globals & Telemetry, 1 = CreateInterface
+    int engine2_tab = 0;      // 0 = Globals & Telemetry, 1 = CreateInterface
+    int schemasys_tab = 0;
+    int netsys_tab = 0;
+    int ressys_tab = 0;
+    int vphys_tab = 0;
+    int tier0_tab = 0;
+    int panorama_tab = 0;
+    int rendersys_tab = 0;
+    int matsys_tab = 0;
+    int scenesys_tab = 0;
+    int worldren_tab = 0;
+    int animsys_tab = 0;
+    int particles_tab = 0;
+    int localize_tab = 0;
     int vtable_selected = 0;
     int vtable_view_tab = 0;  // 0 = Classified Only, 1 = All Slots
     int test_filter_tab = 0;  // 0 = All, 1 = Passed, 2 = Failed, 3 = In-Match
@@ -81,6 +110,7 @@ struct DashboardUiState {
     char class_filter[128]{};
     char field_filter[128]{};
     char vtable_filter[128]{};
+    char tier0_cvar_filter[128]{};
     char test_search[128]{};
     cs2::app::TestSuiteReport test_report;
     char log_filter[128]{};

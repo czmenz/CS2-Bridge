@@ -8,6 +8,20 @@
 #include "modules/inputsystem/inputsystem_dumper.hpp"
 #include "modules/matchmaking/matchmaking_dumper.hpp"
 #include "modules/soundsystem/soundsystem_dumper.hpp"
+#include "modules/engine2/engine2_dumper.hpp"
+#include "modules/schemasystem/schemasystem_dumper.hpp"
+#include "modules/networksystem/networksystem_dumper.hpp"
+#include "modules/resourcesystem/resourcesystem_dumper.hpp"
+#include "modules/vphysics2/vphysics2_dumper.hpp"
+#include "modules/tier0/tier0_dumper.hpp"
+#include "modules/panorama/panorama_dumper.hpp"
+#include "modules/rendersystemdx11/rendersystemdx11_dumper.hpp"
+#include "modules/materialsystem2/materialsystem2_dumper.hpp"
+#include "modules/scenesystem/scenesystem_dumper.hpp"
+#include "modules/worldrenderer/worldrenderer_dumper.hpp"
+#include "modules/animationsystem/animationsystem_dumper.hpp"
+#include "modules/particles/particles_dumper.hpp"
+#include "modules/localize/localize_dumper.hpp"
 #include "schema/schema_dumper.hpp"
 
 #include <atomic>
@@ -44,11 +58,37 @@ private:
     std::optional<cs2::core::ModuleInfo> inputsystem_mod_;
     std::optional<cs2::core::ModuleInfo> matchmaking_mod_;
     std::optional<cs2::core::ModuleInfo> soundsystem_mod_;
+    std::optional<cs2::core::ModuleInfo> engine2_mod_;
+    std::optional<cs2::core::ModuleInfo> networksystem_mod_;
+    std::optional<cs2::core::ModuleInfo> resourcesystem_mod_;
+    std::optional<cs2::core::ModuleInfo> vphysics2_mod_;
+    std::optional<cs2::core::ModuleInfo> panorama_mod_;
+    std::optional<cs2::core::ModuleInfo> rendersystemdx11_mod_;
+    std::optional<cs2::core::ModuleInfo> materialsystem2_mod_;
+    std::optional<cs2::core::ModuleInfo> scenesystem_mod_;
+    std::optional<cs2::core::ModuleInfo> worldrenderer_mod_;
+    std::optional<cs2::core::ModuleInfo> animationsystem_mod_;
+    std::optional<cs2::core::ModuleInfo> particles_mod_;
+    std::optional<cs2::core::ModuleInfo> localize_mod_;
 
     cs2::modules::client::ClientDiscoveryResult client_discovery_;
     cs2::modules::inputsystem::InputDiscoveryResult inputsystem_discovery_;
     cs2::modules::matchmaking::MatchmakingDiscoveryResult matchmaking_discovery_;
     cs2::modules::soundsystem::SoundSystemDiscoveryResult soundsystem_discovery_;
+    cs2::modules::engine2::Engine2DiscoveryResult engine2_discovery_;
+    cs2::modules::schemasystem::SchemaSystemDiscoveryResult schemasystem_discovery_;
+    cs2::modules::networksystem::NetworkSystemDiscoveryResult networksystem_discovery_;
+    cs2::modules::resourcesystem::ResourceSystemDiscoveryResult resourcesystem_discovery_;
+    cs2::modules::vphysics2::VPhysics2DiscoveryResult vphysics2_discovery_;
+    cs2::modules::tier0::Tier0DiscoveryResult tier0_discovery_;
+    cs2::modules::panorama::PanoramaDiscoveryResult panorama_discovery_;
+    cs2::modules::rendersystemdx11::RenderSystemDiscoveryResult rendersystemdx11_discovery_;
+    cs2::modules::materialsystem2::MaterialSystemDiscoveryResult materialsystem2_discovery_;
+    cs2::modules::scenesystem::SceneSystemDiscoveryResult scenesystem_discovery_;
+    cs2::modules::worldrenderer::WorldRendererDiscoveryResult worldrenderer_discovery_;
+    cs2::modules::animationsystem::AnimationSystemDiscoveryResult animationsystem_discovery_;
+    cs2::modules::particles::ParticlesDiscoveryResult particles_discovery_;
+    cs2::modules::localize::LocalizeDiscoveryResult localize_discovery_;
     DWORD cached_pid_ = 0;
     uintptr_t cached_client_base_ = 0;
 

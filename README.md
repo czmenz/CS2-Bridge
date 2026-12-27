@@ -61,6 +61,12 @@ Dashboard/
     modules/soundsystem/
       soundsystem_types.hpp     # SoundSystem offsets, interfaces, and vtable telemetry structs
       soundsystem_dumper.hpp/.cpp # soundsystem.dll CSoundSystem, SoundOpSystem, SoundBugBugService
+    modules/engine2/
+      engine2_types.hpp         # Engine2 offsets, CNetworkGameClient sub-offsets, telemetry structs
+      engine2_dumper.hpp/.cpp   # engine2.dll BuildNumber, WindowSize, NetworkGameClient, 34 interfaces
+    modules/<remaining 13 dlls>/ # Dedicated dumpers for schemasystem, tier0 (4140+ ConVars), networksystem,
+                                 # resourcesystem, vphysics2, panorama, rendersystemdx11, materialsystem2,
+                                 # scenesystem, worldrenderer, animationsystem, particles, localize
     app/
       bridge_state.hpp          # Thread-safe UI snapshot
       bridge_app.hpp / .cpp     # Background discovery, Menu <-> Match sync & polling
@@ -70,7 +76,7 @@ Dashboard/
       widgets.hpp / .cpp        # Seamless titlebar, cards, animated toggles/dropdowns, context menu
       splash.hpp / .cpp         # Russo One "CS" -> "2 Bridge" animated startup splash
       shell.hpp / .cpp          # Fixed sidebar + page router + toast notifications
-      pages/                    # Overview, Modules, client, inputsystem, matchmaking, soundsystem, Telemetry, Schema, Logs
+      pages/                    # Overview, Modules, client, inputsystem, matchmaking, soundsystem, engine2, Telemetry, Schema, VTables, Testing, Logs
 ```
 
 ---
