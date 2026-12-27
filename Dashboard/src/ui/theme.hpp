@@ -36,8 +36,9 @@ enum class PageId : int {
     Schema = 21,
     VTables = 22,
     ConVars = 23,
-    Testing = 24,
-    Logs = 25,
+    Signatures = 24,
+    Testing = 25,
+    Logs = 26,
 };
 
 struct FontPalette {
@@ -103,6 +104,7 @@ struct DashboardUiState {
     int vtable_selected = 0;
     int vtable_view_tab = 0;  // 0 = Classified Only, 1 = All Slots
     int test_filter_tab = 0;  // 0 = All, 1 = Passed, 2 = Failed, 3 = In-Match
+    int sig_tab = 0;          // 0 = All, 1 = Hooks, 2 = Global XREFs
     int telemetry_filter = 0; // Dropdown filter: 0 = All, 1 = Player & Camera, 2 = World & Match
 
     char module_filter[128]{};
@@ -111,6 +113,7 @@ struct DashboardUiState {
     char field_filter[128]{};
     char vtable_filter[128]{};
     char tier0_cvar_filter[128]{};
+    char sig_filter[128]{};
     char test_search[128]{};
     cs2::app::TestSuiteReport test_report;
     char log_filter[128]{};

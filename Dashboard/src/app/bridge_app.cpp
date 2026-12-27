@@ -1,5 +1,8 @@
 #include "app/bridge_app.hpp"
+#include "core/sig_gen.hpp"
 
+#include <d3d11.h>
+#include <dxgi.h>
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -607,6 +610,142 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
     append_vtables(animationsystem_mod_, snap.animationsystem.interfaces);
     append_vtables(particles_mod_, snap.particles.interfaces);
     append_vtables(localize_mod_, snap.localize.interfaces);
+
+    // Auto-generate unique (1/1) IDA & C++ signatures for core hooks and key globals
+    snap.signatures.clear();
+    auto find_vt = [&](const std::string& label) -> const cs2::core::VTableDump* {
+        for (const auto& vt : snap.vtables) {
+            if (vt.label == label) return &vt;
+        }
+        return nullptr;
+    };
+
+    // 1. DX11 Present via local dummy swapchain vtable[8] -> cs2.exe dxgi.dll RVA
+    if (auto dxgi_mod = find_loaded("dxgi.dll")) {
+        if (dxgi_mod->sections.empty()) {
+            reader_.parse_pe_sections(*dxgi_mod);
+        }
+        HWND dummy = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW,
+                                     0, 0, 8, 8, nullptr, nullptr, nullptr, nullptr);
+        if (dummy) {
+            DXGI_SWAP_CHAIN_DESC sd{};
+            sd.BufferCount = 1;
+            sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            sd.OutputWindow = dummy;
+            sd.SampleDesc.Count = 1;
+            sd.Windowed = TRUE;
+            IDXGISwapChain* sc = nullptr;
+            ID3D11Device* dev = nullptr;
+            D3D_FEATURE_LEVEL fl{};
+            if (SUCCEEDED(D3D11CreateDeviceAndSwapChain(
+                    nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
+                    D3D11_SDK_VERSION, &sd, &sc, &dev, &fl, nullptr)) && sc) {
+                auto* vt = *reinterpret_cast<uintptr_t**>(sc);
+                uintptr_t present_va = vt[8];
+                HMODULE local_dxgi = GetModuleHandleA("dxgi.dll");
+                if (local_dxgi && present_va > reinterpret_cast<uintptr_t>(local_dxgi)) {
+                    uint32_t present_rva = static_cast<uint32_t>(
+                        present_va - reinterpret_cast<uintptr_t>(local_dxgi));
+                    snap.signatures.push_back(cs2::core::generate_function_signature(
+                        reader_, *dxgi_mod, sec_cache_, present_rva,
+                        "Present", "dxgi.dll::IDXGISwapChain[8]",
+                        "DX11 swapchain frame presentation hook for overlays", 8));
+                }
+                sc->Release();
+                if (dev) dev->Release();
+            }
+            DestroyWindow(dummy);
+        }
+    }
+
+    // 2. Source2Client002 hooks (LevelInit, LevelShutdown, FrameStageNotify)
+    if (const auto* s2c_vt = find_vt("Source2Client002")) {
+        if (s2c_vt->slots.size() > 3) {
+            snap.signatures.push_back(cs2::core::generate_function_signature(
+                reader_, *client_mod_, sec_cache_, s2c_vt->slots[3].fn_rva,
+                "LevelInit", "Source2Client002::vtable[3]",
+                "Called when a map/level initializes entities", 3));
+        }
+        if (s2c_vt->slots.size() > 4) {
+            snap.signatures.push_back(cs2::core::generate_function_signature(
+                reader_, *client_mod_, sec_cache_, s2c_vt->slots[4].fn_rva,
+                "LevelShutdown", "Source2Client002::vtable[4]",
+                "Called when disconnecting or unloading a map", 4));
+        }
+        if (s2c_vt->slots.size() > 36) {
+            snap.signatures.push_back(cs2::core::generate_function_signature(
+                reader_, *client_mod_, sec_cache_, s2c_vt->slots[36].fn_rva,
+                "FrameStageNotify", "Source2Client002::vtable[36]",
+                "Per-frame client stage callback (net update / render)", 36));
+        }
+    }
+
+    auto find_client_global_rva = [&](const char* sym) -> std::optional<uint32_t> {
+        for (const auto& g : client_discovery_.globals) {
+            if (g.name == sym && g.found && g.rva != 0) return g.rva;
+        }
+        return std::nullopt;
+    };
+
+    // 3. CCSGOInput hooks (CreateMove, ValidateInput)
+    if (auto csgo_input_rva = find_client_global_rva("dwCSGOInput")) {
+        if (auto csgo_input_ptr = reader_.read<uintptr_t>(client_mod_->base + *csgo_input_rva);
+            csgo_input_ptr && *csgo_input_ptr > 0x10000) {
+            auto inp_vt = cs2::core::analyze_instance_vtable(
+                reader_, *client_mod_, *csgo_input_ptr, "CCSGOInput", 32);
+            if (inp_vt.slots.size() > 5) {
+                snap.signatures.push_back(cs2::core::generate_function_signature(
+                    reader_, *client_mod_, sec_cache_, inp_vt.slots[5].fn_rva,
+                    "CreateMove", "CCSGOInput::vtable[5]",
+                    "Main input tick hook for movement, angles, and UserCmd", 5));
+            }
+            if (inp_vt.slots.size() > 7) {
+                snap.signatures.push_back(cs2::core::generate_function_signature(
+                    reader_, *client_mod_, sec_cache_, inp_vt.slots[7].fn_rva,
+                    "ValidateInput", "CCSGOInput::vtable[7]",
+                    "Validates and clamps view/input state before send", 7));
+            }
+        }
+    }
+
+    // 4. ClientModeCSNormal OverrideView via MSVC RTTI
+    {
+        auto cm_vts = cs2::core::find_rtti_primary_vtables(
+            reader_, *client_mod_, ".?AVClientModeCSNormal@@", sec_cache_);
+        if (!cm_vts.empty()) {
+            auto cm_vt = cs2::core::analyze_vtable_at(
+                reader_, *client_mod_, cm_vts.front(), "ClientModeCSNormal", 0, 48);
+            if (cm_vt.slots.size() > 18) {
+                snap.signatures.push_back(cs2::core::generate_function_signature(
+                    reader_, *client_mod_, sec_cache_, cm_vt.slots[18].fn_rva,
+                    "OverrideView", "ClientModeCSNormal::vtable[18]",
+                    "Camera FOV, origin, and thirdperson view override hook", 18));
+            }
+        }
+    }
+
+    // 5. Key Global XREF Signatures
+    auto add_global_sig = [&](const std::optional<cs2::core::ModuleInfo>& mod,
+                              const std::optional<uint32_t>& rva,
+                              const char* name,
+                              const char* desc) {
+        if (!mod || !rva) return;
+        snap.signatures.push_back(cs2::core::generate_data_xref_signature(
+            reader_, *mod, sec_cache_, *rva, name, desc));
+    };
+    add_global_sig(client_mod_, client_discovery_.local_ctrl_rva, "dwLocalPlayerController", "Local player controller pointer");
+    add_global_sig(client_mod_, client_discovery_.game_rules_rva, "dwGameRules", "C_CSGameRulesProxy pointer");
+    add_global_sig(client_mod_, client_discovery_.entity_system_rva, "dwEntityList", "Global CGameEntitySystem pointer");
+    add_global_sig(client_mod_, client_discovery_.view_matrix_rva, "dwViewMatrix", "World-to-screen 4x4 matrix");
+    add_global_sig(client_mod_, find_client_global_rva("dwCSGOInput"), "dwCSGOInput", "CCSGOInput singleton");
+    add_global_sig(client_mod_, client_discovery_.global_vars_rva, "dwGlobalVars", "CGlobalVarsBase timing struct");
+    add_global_sig(client_mod_, find_client_global_rva("dwPlantedC4"), "dwPlantedC4", "Active planted C4 vector");
+    add_global_sig(client_mod_, find_client_global_rva("dwWeaponC4"), "dwWeaponC4", "Carried/dropped C4 vector");
+    add_global_sig(engine2_mod_, engine2_discovery_.build_number_rva, "dwBuildNumber", "CS2 engine build number");
+    add_global_sig(engine2_mod_, engine2_discovery_.network_game_client_rva, "dwNetworkGameClient", "CNetworkGameClient pointer");
+    add_global_sig(soundsystem_mod_, soundsystem_discovery_.sound_system_rva, "dwSoundSystem", "CSoundSystem singleton");
+    add_global_sig(inputsystem_mod_, inputsystem_discovery_.input_system_rva, "dwInputSystem", "CInputSystem singleton");
 
     size_t found_cnt = 0;
     for (const auto& g : snap.client.globals) {

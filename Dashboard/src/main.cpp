@@ -267,6 +267,13 @@ int run_cli_mode() {
     print_mod("particles.dll", snap.particles);
     print_mod("localize.dll", snap.localize);
 
+    std::printf("\nAuto-Generated Signatures (%zu):\n", snap.signatures.size());
+    for (const auto& s : snap.signatures) {
+        std::printf("  %-22s [%s] matches=%d rva=0x%X | %s\n",
+                    s.name.c_str(), s.module_name.c_str(), s.match_count, s.target_rva,
+                    s.found ? s.ida_pattern.c_str() : "-");
+    }
+
     std::printf("\nclient.dll Dynamic Globals (%zu):\n", snap.client.globals.size());
     for (const auto& g : snap.client.globals) {
         std::printf("  %-38s %s rva=0x%X (%s)\n",

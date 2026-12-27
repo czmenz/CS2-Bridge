@@ -108,16 +108,13 @@ cmake --build Dashboard/build --config Release -j
 
 ---
 
-## Building & Running `Tests` (`CS2Tests.exe`)
+## Running External Python (`pymem`) Tests (`Tests/`)
 
-The `Tests/` directory links directly against `BridgeApp` and the module dumpers (`Dashboard/src/`) and includes an x64 remote-call harness (`Tests/common/remote_exec.cpp`) for verifying live vtable calls and writes against `cs2.exe -insecure`.
+The `Tests/` directory contains standalone Python external tests powered by `pymem` that pull live offsets & auto-generated signatures from `CS2Dashboard.exe --cli` and verify them directly against `cs2.exe`:
 
 ```powershell
-cmake -S Tests -B Tests/build -A x64
-cmake --build Tests/build --config Release -j
-
-# Run all module tests (or filter with --client, --inputsystem, --matchmaking, --soundsystem)
-.\Tests\build\Release\CS2Tests.exe --all
+pip install pymem
+python Tests/run_all.py
 ```
 
 ---

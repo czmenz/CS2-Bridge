@@ -2,6 +2,7 @@
 
 #include "core/memory.hpp"
 #include "core/vtable.hpp"
+#include "core/sig_gen.hpp"
 #include "modules/client/client_types.hpp"
 #include "modules/inputsystem/inputsystem_types.hpp"
 #include "modules/matchmaking/matchmaking_types.hpp"
@@ -107,6 +108,7 @@ struct BridgeSnapshot {
     cs2::modules::localize::LocalizeTelemetry localize_telemetry{};
 
     std::vector<cs2::core::VTableDump> vtables;
+    std::vector<cs2::core::GeneratedSignature> signatures;
 
     std::vector<std::string> logs;
 };

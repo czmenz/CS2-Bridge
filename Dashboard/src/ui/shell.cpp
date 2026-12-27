@@ -11,7 +11,7 @@ namespace cs2::ui {
 
 namespace {
 
-constexpr const char* kDashboardBuildVersion = "0.2.0";
+constexpr const char* kDashboardBuildVersion = "0.3.0";
 
 void render_sidebar(
     const cs2::app::BridgeSnapshot& snap,
@@ -197,8 +197,8 @@ void render_sidebar(
     }
 
     ImGui::Dummy(ImVec2(0, 2));
-    float p_insp = widgets::animated_collapsible_group_progress(state, "grp_insp", "LIVE INSPECTOR", &state.grp_inspector_open);
-    if (begin_clipped_group(p_insp, 6, grp_start, grp_h)) {
+    float p_insp = widgets::animated_collapsible_group_progress(state, "grp_insp", "RUNTIME TOOLS", &state.grp_inspector_open);
+    if (begin_clipped_group(p_insp, 7, grp_start, grp_h)) {
         if (widgets::sidebar_nav_item(state, "nav_tel", ICON_FA_HEART_PULSE, "Live Telemetry",
                                       state.active_page == PageId::Telemetry)) {
             state.switch_page(PageId::Telemetry);
@@ -223,6 +223,13 @@ void render_sidebar(
                                       state.active_page == PageId::ConVars,
                                       !snap.tier0.convars.empty() ? cv_badge : nullptr)) {
             state.switch_page(PageId::ConVars);
+        }
+        char sig_badge[24]{};
+        std::snprintf(sig_badge, sizeof(sig_badge), "%zu", snap.signatures.size());
+        if (widgets::sidebar_nav_item(state, "nav_sigs", ICON_FA_CODE, "Signatures",
+                                      state.active_page == PageId::Signatures,
+                                      !snap.signatures.empty() ? sig_badge : nullptr)) {
+            state.switch_page(PageId::Signatures);
         }
         char tst_badge[24]{};
         if (state.test_report.has_run) {
@@ -312,6 +319,7 @@ void render_active_page(
     case PageId::Schema:      pages::render_schema_page(app, snap, state); break;
     case PageId::VTables:     pages::render_vtables_page(snap, state); break;
     case PageId::ConVars:     pages::render_convars_page(snap, state); break;
+    case PageId::Signatures:  pages::render_signatures_page(snap, state); break;
     case PageId::Testing:     pages::render_testing_page(snap, state); break;
     case PageId::Logs:        pages::render_logs_page(snap, state); break;
     }

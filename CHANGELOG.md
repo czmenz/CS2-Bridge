@@ -2,6 +2,20 @@
 
 All notable changes to **CS2-Bridge** (`Dashboard/` C++20 dynamic inspector & dumper) are documented in this file.
 
+## [0.3.0] - 2026-12-27
+
+### Added
+- **Auto Pattern Engine (`Dashboard/src/core/sig_gen.hpp`, `sig_gen.cpp`):**
+  - Built-in x64 instruction length & wildcard decoder that masks volatile `rel32`/`disp32` operands (`?`) and extends each signature instruction-by-instruction until it achieves an exact `1/1` unique match in the target module's `.text` section.
+  - Outputs both **IDA patterns** and **C++ Byte + Mask** strings alongside target RVAs.
+- **`Signatures` Page & `RUNTIME TOOLS` Sidebar (`signatures_page.cpp`, `shell.cpp`):**
+  - Renamed `LIVE INSPECTOR` to `RUNTIME TOOLS` and added the `Signatures` page with `All Signatures / Core Hooks / Global XREFs` tabs, real-time filtering, and right-click copy actions.
+  - Auto-generates and verifies `19 / 19` unique signatures (`1/1 OK`):
+    - **7 Core Hooks:** `Present` (`DXGI.DLL` `IDXGISwapChain[8]`), `LevelInit`, `LevelShutdown`, `FrameStageNotify`, `CreateMove`, `ValidateInput`, and `OverrideView`.
+    - **12 Global XREFs:** `dwLocalPlayerController`, `dwGameRules`, `dwEntityList`, `dwViewMatrix`, `dwCSGOInput`, `dwGlobalVars`, `dwPlantedC4`, `dwWeaponC4`, `dwBuildNumber`, `dwNetworkGameClient`, `dwSoundSystem`, and `dwInputSystem`.
+- **External Python (`pymem`) Test Suite (`Tests/`):**
+  - Replaced the C++ test runner with clean standalone Python external tests (`Tests/test_signatures.py`, `Tests/test_memory_rw.py`, `Tests/run_all.py`) that verify all 19 auto-generated signatures (`1/1` unique) and live read/write/restore operations against `cs2.exe`.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

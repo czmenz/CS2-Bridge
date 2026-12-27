@@ -29,6 +29,7 @@ void render_telemetry_page(const cs2::app::BridgeSnapshot& snap, DashboardUiStat
 void render_schema_page(cs2::app::BridgeApp& app, const cs2::app::BridgeSnapshot& snap, DashboardUiState& state);
 void render_vtables_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& state);
 void render_convars_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& state);
+void render_signatures_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& state);
 void render_testing_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& state);
 void render_logs_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& state);
 
