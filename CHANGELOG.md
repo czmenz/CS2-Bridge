@@ -5,14 +5,26 @@ All notable changes to **CS2-Bridge** (`Dashboard/` C++20 dynamic inspector & du
 ## [0.2.0] - 2026-12-27
 
 ### Added
-- **18 / 18 Core CS2 DLL Coverage:**
-  - Added dedicated per-module dumpers (`modules/<dll>/`) and inspector pages (`ui/pages/<dll>_page.cpp`) for all remaining 13 CS2 modules:
-    - **`engine2.dll`** (`dwBuildNumber`, `dwWindowWidth`, `dwWindowHeight`, `dwNetworkGameClient`, `CNetworkGameClient` sub-offsets `signOnState`, `maxClients`, `deltaTick`, `clientTickCount`, `isBackgroundMap`, `dwEngineToClient`, `dwSoundService`, `dwEngineServiceMgr`, 34 interfaces)
-    - **`schemasystem.dll`** (`dwSchemaSystem`), **`networksystem.dll`** (4 interfaces), **`resourcesystem.dll`** (`dwResourceSystem`), **`vphysics2.dll`** (`dwVPhysics2`)
-    - **`tier0.dll`** (`dwVEngineCvar`, `dwVProcessUtils`, `dwTestScriptMgr`, `dwVStringTokenSystem`), **`panorama.dll`** (`dwPanoramaUIEngine`), **`rendersystemdx11.dll`** (`dwRenderDeviceMgr`, `dwRenderDeviceMgrBackdoor`, `dwRenderUtils`)
-    - **`materialsystem2.dll`** (5 interfaces), **`scenesystem.dll`** (3 interfaces), **`worldrenderer.dll`** (`dwWorldRendererMgr`), **`animationsystem.dll`** (2 interfaces), **`particles.dll`** (`dwParticleSystemMgr`), **`localize.dll`** (`dwLocalize`)
+- **18 / 18 Core CS2 DLL Coverage (14 New Modules Since `v0.1.2`):**
+  - Added dedicated per-module dumpers (`modules/<dll>/`) and inspector pages (`ui/pages/<dll>_page.cpp`) for all remaining 14 CS2 modules:
+    - **`engine2.dll`**: `dwBuildNumber`, `dwWindowWidth`, `dwWindowHeight`, `dwNetworkGameClient`, `dwNetworkGameClient_signOnState`, `dwNetworkGameClient_maxClients`, `dwNetworkGameClient_deltaTick`, `dwNetworkGameClient_clientTickCount`, `dwNetworkGameClient_isBackgroundMap`, `dwEngineToClient`, `dwSoundService`, `dwEngineServiceMgr`, plus 34 `CreateInterface` exports.
+    - **`schemasystem.dll`**: `dwSchemaSystem` (`SchemaSystem_001` + live `TypeScope` reflection).
+    - **`networksystem.dll`**: `dwNetworkSystem` (`NetworkSystemVersion001`), `dwSerializedEntities` (`SerializedEntitiesVersion001`), `dwNetworkMessages` (`NetworkMessagesVersion001`), `dwFlattenedSerializers` (`FlattenedSerializersVersion001`).
+    - **`resourcesystem.dll`**: `dwResourceSystem` (`ResourceSystem013`).
+    - **`vphysics2.dll`**: `dwVPhysics2` (`VPhysics2_Interface_001`).
+    - **`tier0.dll`**: `dwVEngineCvar` (`VEngineCvar007`), `dwVProcessUtils` (`VProcessUtils002`), `dwTestScriptMgr` (`TestScriptMgr001`), `dwVStringTokenSystem` (`VStringTokenSystem001`) + full live ConVar enumeration.
+    - **`panorama.dll`**: `dwPanoramaUIEngine` (`PanoramaUIEngine001`).
+    - **`rendersystemdx11.dll`**: `dwRenderDeviceMgr` (`RenderDeviceMgr001`), `dwRenderDeviceMgrBackdoor` (`VRenderDeviceMgrBackdoor001`), `dwRenderUtils` (`RenderUtils_001`).
+    - **`materialsystem2.dll`**: `dwMaterialSystem2` (`VMaterialSystem2_001`), `dwFontManager` (`FontManager_001`), `dwPostProcessingSystem` (`PostProcessingSystem_001`), `dwTextLayout` (`TextLayout_001`), `dwMaterialUtils` (`MaterialUtils_001`).
+    - **`scenesystem.dll`**: `dwSceneSystem` (`SceneSystem_002`), `dwSceneUtils` (`SceneUtils_001`), `dwRenderingPipelines` (`RenderingPipelines_001`).
+    - **`worldrenderer.dll`**: `dwWorldRendererMgr` (`WorldRendererMgr001`).
+    - **`animationsystem.dll`**: `dwAnimationSystem` (`AnimationSystem_001`), `dwAnimationSystemUtils` (`AnimationSystemUtils_001`).
+    - **`particles.dll`**: `dwParticleSystemMgr` (`ParticleSystemMgr003`).
+    - **`localize.dll`**: `dwLocalize` (`Localize_001`).
 - **Live `ConVar Explorer` (`tier0.dll` & `LIVE INSPECTOR`):**
   - Dynamically walks `VEngineCvar007` (`CUtlLinkedList<ConVarData*>`) to enumerate all 4,140+ live CS2 ConVars with type (`bool`, `int32`, `float`, `string`), live value, and description, searchable in real time.
+- **`Live Testing` & VTable Coverage (`testing_runner.cpp`, `bridge_app.cpp`):**
+  - Added automated test checks and `VTable Explorer` coverage across all 18 DLLs.
 
 ### Fixed & Improved
 - **Collapsible Sidebar & Invisible Mouse-Wheel Scroll (`shell.cpp`):**
