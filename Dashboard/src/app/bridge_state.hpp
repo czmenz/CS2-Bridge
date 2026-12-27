@@ -1,8 +1,11 @@
 #pragma once
 
 #include "core/memory.hpp"
+#include "core/vtable.hpp"
 #include "modules/client/client_types.hpp"
 #include "modules/inputsystem/inputsystem_types.hpp"
+#include "modules/matchmaking/matchmaking_types.hpp"
+#include "modules/soundsystem/soundsystem_types.hpp"
 #include "schema/schema_types.hpp"
 
 #include <cstdint>
@@ -40,6 +43,14 @@ struct BridgeSnapshot {
 
     cs2::modules::inputsystem::InputDiscoveryResult inputsystem;
     cs2::modules::inputsystem::InputTelemetry input_telemetry{};
+
+    cs2::modules::matchmaking::MatchmakingDiscoveryResult matchmaking;
+    cs2::modules::matchmaking::MatchmakingTelemetry mm_telemetry{};
+
+    cs2::modules::soundsystem::SoundSystemDiscoveryResult soundsystem;
+    cs2::modules::soundsystem::SoundSystemTelemetry sound_telemetry{};
+
+    std::vector<cs2::core::VTableDump> vtables;
 
     std::vector<std::string> logs;
 };

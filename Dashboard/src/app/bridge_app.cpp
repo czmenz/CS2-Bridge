@@ -182,6 +182,8 @@ void BridgeApp::tick_and_poll() {
                 schema_.reset();
                 client_discovery_ = {};
                 inputsystem_discovery_ = {};
+                matchmaking_discovery_ = {};
+                soundsystem_discovery_ = {};
                 cached_pid_ = 0;
                 cached_client_base_ = 0;
                 rescan_requested_.store(true);
@@ -200,6 +202,9 @@ void BridgeApp::tick_and_poll() {
         {
             std::lock_guard<std::mutex> lock(snap_mutex_);
             snapshot_.telemetry = copy.telemetry;
+            snapshot_.input_telemetry = copy.input_telemetry;
+            snapshot_.mm_telemetry = copy.mm_telemetry;
+            snapshot_.sound_telemetry = copy.sound_telemetry;
             snapshot_.status_text = copy.status_text;
         }
         if (state_dropped) {
@@ -216,6 +221,8 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
     const auto prev_input = inputsystem_discovery_;
     client_discovery_ = {};
     inputsystem_discovery_ = {};
+    matchmaking_discovery_ = {};
+    soundsystem_discovery_ = {};
 
     auto pid_opt = cs2::core::ProcessReader::find_process_id(L"cs2.exe");
     if (!pid_opt) {
@@ -319,6 +326,8 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
     schema_mod_ = find_loaded("schemasystem.dll");
     tier0_mod_ = find_loaded("tier0.dll");
     inputsystem_mod_ = find_loaded("inputsystem.dll");
+    matchmaking_mod_ = find_loaded("matchmaking.dll");
+    soundsystem_mod_ = find_loaded("soundsystem.dll");
 
     if (inputsystem_mod_) {
         inputsystem_discovery_ = cs2::modules::inputsystem::discover_inputsystem_module(
@@ -332,6 +341,36 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
             add_log(snap, "inputsystem.dll scan complete: " + std::to_string(in_found) + "/" +
                               std::to_string(snap.inputsystem.globals.size()) + " globals, " +
                               std::to_string(snap.inputsystem.interfaces.size()) + " interfaces.");
+        }
+    }
+
+    if (matchmaking_mod_) {
+        matchmaking_discovery_ = cs2::modules::matchmaking::discover_matchmaking_module(
+            reader_, *matchmaking_mod_, sec_cache_);
+        snap.matchmaking = matchmaking_discovery_;
+        size_t mm_found = 0;
+        for (const auto& g : snap.matchmaking.globals) {
+            if (g.found) ++mm_found;
+        }
+        if (!quiet) {
+            add_log(snap, "matchmaking.dll scan complete: " + std::to_string(mm_found) + "/" +
+                              std::to_string(snap.matchmaking.globals.size()) + " globals, " +
+                              std::to_string(snap.matchmaking.interfaces.size()) + " interfaces.");
+        }
+    }
+
+    if (soundsystem_mod_) {
+        soundsystem_discovery_ = cs2::modules::soundsystem::discover_soundsystem_module(
+            reader_, *soundsystem_mod_, sec_cache_);
+        snap.soundsystem = soundsystem_discovery_;
+        size_t snd_found = 0;
+        for (const auto& g : snap.soundsystem.globals) {
+            if (g.found) ++snd_found;
+        }
+        if (!quiet) {
+            add_log(snap, "soundsystem.dll scan complete: " + std::to_string(snd_found) + "/" +
+                              std::to_string(snap.soundsystem.globals.size()) + " globals, " +
+                              std::to_string(snap.soundsystem.interfaces.size()) + " interfaces.");
         }
     }
 
@@ -412,6 +451,23 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
 
     snap.client = client_discovery_;
 
+    // Dynamically analyze primary vtables of discovered singleton interfaces across modules
+    snap.vtables.clear();
+    auto append_vtables = [&](const std::optional<cs2::core::ModuleInfo>& mod, const auto& ifaces) {
+        if (!mod) return;
+        for (const auto& iface : ifaces) {
+            if (!iface.instance_ptr) continue;
+            auto dump = cs2::core::analyze_instance_vtable(reader_, *mod, iface.instance_ptr, iface.name);
+            if (!dump.slots.empty()) {
+                snap.vtables.push_back(std::move(dump));
+            }
+        }
+    };
+    append_vtables(client_mod_, snap.client.interfaces);
+    append_vtables(inputsystem_mod_, snap.inputsystem.interfaces);
+    append_vtables(matchmaking_mod_, snap.matchmaking.interfaces);
+    append_vtables(soundsystem_mod_, snap.soundsystem.interfaces);
+
     size_t found_cnt = 0;
     for (const auto& g : snap.client.globals) {
         if (g.found) ++found_cnt;
@@ -437,6 +493,20 @@ void BridgeApp::update_telemetry(BridgeSnapshot& snap) {
     } else {
         snap.input_telemetry = cs2::modules::inputsystem::poll_inputsystem_telemetry(
             reader_, *inputsystem_mod_, inputsystem_discovery_);
+    }
+
+    if (!matchmaking_mod_) {
+        snap.mm_telemetry = {};
+    } else {
+        snap.mm_telemetry = cs2::modules::matchmaking::poll_matchmaking_telemetry(
+            reader_, *matchmaking_mod_, matchmaking_discovery_);
+    }
+
+    if (!soundsystem_mod_) {
+        snap.sound_telemetry = {};
+    } else {
+        snap.sound_telemetry = cs2::modules::soundsystem::poll_soundsystem_telemetry(
+            reader_, *soundsystem_mod_, soundsystem_discovery_);
     }
 }
 

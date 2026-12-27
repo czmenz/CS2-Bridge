@@ -55,6 +55,12 @@ Dashboard/
     modules/inputsystem/
       inputsystem_types.hpp     # InputSystem offsets, interfaces, and HWND telemetry structs
       inputsystem_dumper.hpp/.cpp # inputsystem.dll dwInputSystem, dwInputStackSystem, live HWND
+    modules/matchmaking/
+      matchmaking_types.hpp     # Matchmaking offsets, interfaces, and vtable telemetry structs
+      matchmaking_dumper.hpp/.cpp # matchmaking.dll dwGameTypes, dwMatchFramework, live vtable
+    modules/soundsystem/
+      soundsystem_types.hpp     # SoundSystem offsets, interfaces, and vtable telemetry structs
+      soundsystem_dumper.hpp/.cpp # soundsystem.dll CSoundSystem, SoundOpSystem, SoundBugBugService
     app/
       bridge_state.hpp          # Thread-safe UI snapshot
       bridge_app.hpp / .cpp     # Background discovery, Menu <-> Match sync & polling
@@ -64,7 +70,7 @@ Dashboard/
       widgets.hpp / .cpp        # Seamless titlebar, cards, animated toggles/dropdowns, context menu
       splash.hpp / .cpp         # Russo One "CS" -> "2 Bridge" animated startup splash
       shell.hpp / .cpp          # Fixed sidebar + page router + toast notifications
-      pages/                    # Overview, Modules, client.dll, inputsystem.dll, Telemetry, Schema, Logs
+      pages/                    # Overview, Modules, client, inputsystem, matchmaking, soundsystem, Telemetry, Schema, Logs
 ```
 
 ---
@@ -92,6 +98,20 @@ cmake --build Dashboard/build --config Release -j
 
 # Console self-test
 .\Dashboard\build\Release\CS2Dashboard.exe --cli
+```
+
+---
+
+## Building & Running `Tests` (`CS2Tests.exe`)
+
+The `Tests/` directory links directly against `BridgeApp` and the module dumpers (`Dashboard/src/`) and includes an x64 remote-call harness (`Tests/common/remote_exec.cpp`) for verifying live vtable calls and writes against `cs2.exe -insecure`.
+
+```powershell
+cmake -S Tests -B Tests/build -A x64
+cmake --build Tests/build --config Release -j
+
+# Run all module tests (or filter with --client, --inputsystem, --matchmaking, --soundsystem)
+.\Tests\build\Release\CS2Tests.exe --all
 ```
 
 ---

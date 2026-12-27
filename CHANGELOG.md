@@ -2,6 +2,24 @@
 
 All notable changes to **CS2-Bridge** (`Dashboard/` C++20 dynamic inspector & dumper) are documented in this file.
 
+## [0.1.2] - 2026-12-27
+
+### Added
+- **`matchmaking.dll` Auto-Dumper (`Dashboard/src/modules/matchmaking/`):**
+  - Dynamic `CreateInterface` and MSVC RTTI discovery for `dwGameTypes` (`GameTypes001`) and `dwMatchFramework` (`MATCHFRAMEWORK_001`), plus live vtable integrity polling and dedicated `matchmaking.dll` UI page.
+- **`soundsystem.dll` Auto-Dumper (`Dashboard/src/modules/soundsystem/`):**
+  - Dynamic `CreateInterface` and MSVC RTTI discovery for `dwSoundSystem` (`SoundSystem001`), `dwSoundOpSystem`, `dwSoundOpSystemEdit`, and `dwSoundBugBugService`, plus all 5 `CreateInterface` exports and live vtable integrity polling.
+- **Dynamic VTable Analyzer & `VTable Explorer` (`Dashboard/src/core/vtable.hpp`, `vtable.cpp`, `vtables_page.cpp`):**
+  - Automatically walks interface vtables with MSVC RTTI `CompleteObjectLocator` boundary detection.
+  - Classifies x64 prologues (`GetFloat`, `SetFloat`, `GetInt`, `GetByte`, `GetPtr`, `GetAddr`, `RetConst`, `RetBool`, `ReturnsString`, `Thunk`) and extracts `.rdata` string references (`StrRef`) plus call counts and function byte sizes.
+- **In-App `Live Testing` Page & `Tests/` Suite (`testing_runner.cpp`, `testing_page.cpp`, `remote_exec.cpp`, `Tests/CS2Tests.exe`):**
+  - One-click `Run All Tests` inside `CS2Dashboard.exe` verifying all `client.dll` globals, `KeyButton_t` table, `SchemaSystem`, `LocalPawn`, `sensitivity`, `inputsystem.dll`, `matchmaking.dll`, and `soundsystem.dll` (including live in-process vtable execution via `RemoteExecutor`).
+  - Automatically marks match-only offsets (`dwWeaponC4`, `dwPlantedC4`, `dwGameEntitySystem_highestEntityIndex`, `KeyButton_t`, `LocalPawn`) as `IN-MATCH` in the Main Menu so they do not false-fail.
+
+### Fixed & Improved
+- **Overview Progress Colors (`overview_page.cpp`):**
+  - Unified all implemented modules to use `< 50%` red, `50%-98%` blue, and `>= 99%` (`100%`) green (`client.dll`, `inputsystem.dll`, `matchmaking.dll`, `soundsystem.dll` at `4 / 18` complete in `.github/badges/dll-progress.svg`).
+
 ## [0.1.1] - 2026-12-27
 
 ### Added

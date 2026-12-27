@@ -197,6 +197,38 @@ int run_cli_mode() {
                 snap.input_telemetry.hwnd_matched ? "YES" : "NO",
                 snap.input_telemetry.window_title.c_str());
 
+    std::printf("\nmatchmaking.dll Dynamic Globals (%zu):\n", snap.matchmaking.globals.size());
+    for (const auto& g : snap.matchmaking.globals) {
+        std::printf("  %-38s %s rva=0x%X (%s)\n",
+                    g.name.c_str(),
+                    g.found ? "FOUND" : "MISS ",
+                    g.rva,
+                    g.preview.c_str());
+    }
+    std::printf("\nmatchmaking.dll Interfaces (%zu):\n", snap.matchmaking.interfaces.size());
+    for (const auto& iface : snap.matchmaking.interfaces) {
+        std::printf("  %-32s rva=0x%X ptr=0x%llX\n",
+                    iface.name.c_str(),
+                    iface.rva,
+                    static_cast<unsigned long long>(iface.instance_ptr));
+    }
+
+    std::printf("\nsoundsystem.dll Dynamic Globals (%zu):\n", snap.soundsystem.globals.size());
+    for (const auto& g : snap.soundsystem.globals) {
+        std::printf("  %-38s %s rva=0x%X (%s)\n",
+                    g.name.c_str(),
+                    g.found ? "FOUND" : "MISS ",
+                    g.rva,
+                    g.preview.c_str());
+    }
+    std::printf("\nsoundsystem.dll Interfaces (%zu):\n", snap.soundsystem.interfaces.size());
+    for (const auto& iface : snap.soundsystem.interfaces) {
+        std::printf("  %-32s rva=0x%X ptr=0x%llX\n",
+                    iface.name.c_str(),
+                    iface.rva,
+                    static_cast<unsigned long long>(iface.instance_ptr));
+    }
+
     std::printf("\nclient.dll Dynamic Globals (%zu):\n", snap.client.globals.size());
     for (const auto& g : snap.client.globals) {
         std::printf("  %-38s %s rva=0x%X (%s)\n",

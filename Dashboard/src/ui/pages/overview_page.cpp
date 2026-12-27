@@ -56,6 +56,14 @@ void render_overview_page(
     for (const auto& g : snap.inputsystem.globals) {
         if (g.found) ++in_found;
     }
+    size_t mm_found = 0;
+    for (const auto& g : snap.matchmaking.globals) {
+        if (g.found) ++mm_found;
+    }
+    size_t snd_found = 0;
+    for (const auto& g : snap.soundsystem.globals) {
+        if (g.found) ++snd_found;
+    }
 
     auto is_dll_loaded = [&](const char* nm) -> bool {
         for (const auto& m : snap.key_modules) {
@@ -77,19 +85,44 @@ void render_overview_page(
                   snap.inputsystem.interfaces.size(),
                   snap.input_telemetry.hwnd_matched ? "Matched" : "Wait");
 
+    char mm_cov[96]{};
+    std::snprintf(mm_cov, sizeof(mm_cov), "%zu/%zu Globals, %zu Interfaces, VTable %s",
+                  mm_found, snap.matchmaking.globals.size(),
+                  snap.matchmaking.interfaces.size(),
+                  snap.mm_telemetry.game_types_vt_valid ? "Valid" : "Wait");
+
+    char snd_cov[96]{};
+    std::snprintf(snd_cov, sizeof(snd_cov), "%zu/%zu Globals, %zu Interfaces, VTable %s",
+                  snd_found, snap.soundsystem.globals.size(),
+                  snap.soundsystem.interfaces.size(),
+                  snap.sound_telemetry.sound_system_vt_valid ? "Valid" : "Wait");
+
     float cl_pct = snap.client.globals.empty()
                        ? 0.0f
                        : static_cast<float>(cl_found) / static_cast<float>(snap.client.globals.size());
     float in_pct = snap.inputsystem.globals.empty()
                        ? 0.0f
                        : static_cast<float>(in_found) / static_cast<float>(snap.inputsystem.globals.size());
+    float mm_pct = snap.matchmaking.globals.empty()
+                       ? 0.0f
+                       : static_cast<float>(mm_found) / static_cast<float>(snap.matchmaking.globals.size());
+    float snd_pct = snap.soundsystem.globals.empty()
+                        ? 0.0f
+                        : static_cast<float>(snd_found) / static_cast<float>(snap.soundsystem.globals.size());
+
+    auto pct_color = [](float pct, bool implemented) -> ImVec4 {
+        if (!implemented && pct <= 0.0f) return ThemeColors::TextTertiary;
+        if (pct >= 0.99f) return ThemeColors::Green;
+        if (pct >= 0.50f) return ThemeColors::Blue;
+        return ThemeColors::Red;
+    };
 
     const DllRowSpec rows[] = {
-        {"client.dll",           cl_pct, cl_cov,                                    ThemeColors::Blue,         true},
-        {"inputsystem.dll",      in_pct, in_cov,                                    ThemeColors::Green,        true},
-        {"matchmaking.dll",      0.0f,   "Pending module (dwGameTypes, interfaces)", ThemeColors::Amber,        false},
-        {"soundsystem.dll",      0.0f,   "Pending module",                           ThemeColors::TextTertiary, false},
-        {"engine2.dll",          0.0f,   "Pending module",                           ThemeColors::TextTertiary, false},
+        {"client.dll",           cl_pct,  cl_cov,                                    pct_color(cl_pct, true),   true},
+        {"inputsystem.dll",      in_pct,  in_cov,                                    pct_color(in_pct, true),   true},
+        {"matchmaking.dll",      mm_pct,  mm_cov,                                    pct_color(mm_pct, true),   true},
+        {"soundsystem.dll",      snd_pct, snd_cov,                                   pct_color(snd_pct, true),  true},
+        {"engine2.dll",          0.0f,    "Pending module (dwBuildNumber, dwWindowWidth/Height)", ThemeColors::Amber, false},
         {"schemasystem.dll",     0.0f,   "Pending module (shared schema core only)", ThemeColors::TextTertiary, false},
         {"tier0.dll",            0.0f,   "Pending module (shared ConVar helper)",    ThemeColors::TextTertiary, false},
         {"networksystem.dll",    0.0f,   "Pending module",                           ThemeColors::TextTertiary, false},

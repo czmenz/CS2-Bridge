@@ -6,6 +6,8 @@
 #include "modules/client/client_dumper.hpp"
 #include "modules/client/client_telemetry.hpp"
 #include "modules/inputsystem/inputsystem_dumper.hpp"
+#include "modules/matchmaking/matchmaking_dumper.hpp"
+#include "modules/soundsystem/soundsystem_dumper.hpp"
 #include "schema/schema_dumper.hpp"
 
 #include <atomic>
@@ -40,9 +42,13 @@ private:
     std::optional<cs2::core::ModuleInfo> schema_mod_;
     std::optional<cs2::core::ModuleInfo> tier0_mod_;
     std::optional<cs2::core::ModuleInfo> inputsystem_mod_;
+    std::optional<cs2::core::ModuleInfo> matchmaking_mod_;
+    std::optional<cs2::core::ModuleInfo> soundsystem_mod_;
 
     cs2::modules::client::ClientDiscoveryResult client_discovery_;
     cs2::modules::inputsystem::InputDiscoveryResult inputsystem_discovery_;
+    cs2::modules::matchmaking::MatchmakingDiscoveryResult matchmaking_discovery_;
+    cs2::modules::soundsystem::SoundSystemDiscoveryResult soundsystem_discovery_;
     DWORD cached_pid_ = 0;
     uintptr_t cached_client_base_ = 0;
 

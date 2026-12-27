@@ -11,7 +11,7 @@ namespace cs2::ui {
 
 namespace {
 
-constexpr const char* kDashboardBuildVersion = "0.1.1";
+constexpr const char* kDashboardBuildVersion = "0.1.2";
 
 void render_sidebar(
     const cs2::app::BridgeSnapshot& snap,
@@ -113,7 +113,7 @@ void render_sidebar(
 
     ImGui::Dummy(ImVec2(0, 2));
     float p_mods = widgets::animated_collapsible_group_progress(state, "grp_mods", "MODULES", &state.grp_modules_open);
-    if (begin_clipped_group(p_mods, 2, grp_start, grp_h)) {
+    if (begin_clipped_group(p_mods, 4, grp_start, grp_h)) {
         size_t cl_found = 0;
         for (const auto& g : snap.client.globals) {
             if (g.found) ++cl_found;
@@ -135,12 +135,34 @@ void render_sidebar(
                                       state.active_page == PageId::InputSystem, in_badge)) {
             state.switch_page(PageId::InputSystem);
         }
+
+        size_t mm_found = 0;
+        for (const auto& g : snap.matchmaking.globals) {
+            if (g.found) ++mm_found;
+        }
+        char mm_badge[24]{};
+        std::snprintf(mm_badge, sizeof(mm_badge), "%zu/%zu", mm_found, snap.matchmaking.globals.size());
+        if (widgets::sidebar_nav_item(state, "nav_mm", ICON_FA_PLUG, "matchmaking.dll",
+                                      state.active_page == PageId::Matchmaking, mm_badge)) {
+            state.switch_page(PageId::Matchmaking);
+        }
+
+        size_t snd_found = 0;
+        for (const auto& g : snap.soundsystem.globals) {
+            if (g.found) ++snd_found;
+        }
+        char snd_badge[24]{};
+        std::snprintf(snd_badge, sizeof(snd_badge), "%zu/%zu", snd_found, snap.soundsystem.globals.size());
+        if (widgets::sidebar_nav_item(state, "nav_sound", ICON_FA_SLIDERS, "soundsystem.dll",
+                                      state.active_page == PageId::SoundSystem, snd_badge)) {
+            state.switch_page(PageId::SoundSystem);
+        }
         end_clipped_group(grp_start, grp_h);
     }
 
     ImGui::Dummy(ImVec2(0, 2));
     float p_insp = widgets::animated_collapsible_group_progress(state, "grp_insp", "LIVE INSPECTOR", &state.grp_inspector_open);
-    if (begin_clipped_group(p_insp, 3, grp_start, grp_h)) {
+    if (begin_clipped_group(p_insp, 5, grp_start, grp_h)) {
         if (widgets::sidebar_nav_item(state, "nav_tel", ICON_FA_HEART_PULSE, "Live Telemetry",
                                       state.active_page == PageId::Telemetry)) {
             state.switch_page(PageId::Telemetry);
@@ -151,6 +173,24 @@ void render_sidebar(
                                       state.active_page == PageId::Schema,
                                       snap.schema_ready ? sc_badge : nullptr)) {
             state.switch_page(PageId::Schema);
+        }
+        char vt_badge[24]{};
+        std::snprintf(vt_badge, sizeof(vt_badge), "%zu", snap.vtables.size());
+        if (widgets::sidebar_nav_item(state, "nav_vtables", ICON_FA_LAYER_GROUP, "VTable Explorer",
+                                      state.active_page == PageId::VTables,
+                                      !snap.vtables.empty() ? vt_badge : nullptr)) {
+            state.switch_page(PageId::VTables);
+        }
+        char tst_badge[24]{};
+        if (state.test_report.has_run) {
+            std::snprintf(tst_badge, sizeof(tst_badge), "%d/%d",
+                          state.test_report.passed,
+                          state.test_report.passed + state.test_report.failed);
+        }
+        if (widgets::sidebar_nav_item(state, "nav_testing", ICON_FA_SHIELD_HALVED, "Live Testing",
+                                      state.active_page == PageId::Testing,
+                                      state.test_report.has_run ? tst_badge : nullptr)) {
+            state.switch_page(PageId::Testing);
         }
         char lg_badge[24]{};
         std::snprintf(lg_badge, sizeof(lg_badge), "%zu", snap.logs.size());
@@ -208,8 +248,12 @@ void render_active_page(
     case PageId::Modules:     pages::render_modules_page(snap, state); break;
     case PageId::Client:      pages::render_client_page(snap, state); break;
     case PageId::InputSystem: pages::render_inputsystem_page(snap, state); break;
+    case PageId::Matchmaking: pages::render_matchmaking_page(snap, state); break;
+    case PageId::SoundSystem: pages::render_soundsystem_page(snap, state); break;
     case PageId::Telemetry:   pages::render_telemetry_page(snap, state); break;
     case PageId::Schema:      pages::render_schema_page(app, snap, state); break;
+    case PageId::VTables:     pages::render_vtables_page(snap, state); break;
+    case PageId::Testing:     pages::render_testing_page(snap, state); break;
     case PageId::Logs:        pages::render_logs_page(snap, state); break;
     }
 

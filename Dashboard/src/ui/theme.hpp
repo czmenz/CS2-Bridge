@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/bridge_state.hpp"
+#include "app/testing_runner.hpp"
 #include "imgui.h"
 
 #include <cstdint>
@@ -15,9 +16,13 @@ enum class PageId : int {
     Modules = 1,
     Client = 2,
     InputSystem = 3,
-    Telemetry = 4,
-    Schema = 5,
-    Logs = 6,
+    Matchmaking = 4,
+    SoundSystem = 5,
+    Telemetry = 6,
+    Schema = 7,
+    VTables = 8,
+    Testing = 9,
+    Logs = 10,
 };
 
 struct FontPalette {
@@ -64,12 +69,20 @@ struct DashboardUiState {
     int modules_tab = 0;      // 0 = Core CS2 DLLs, 1 = All Modules
     int client_tab = 0;       // 0 = Globals, 1 = Buttons, 2 = Interfaces, 3 = Key Schema
     int input_tab = 0;        // 0 = Globals & Telemetry, 1 = CreateInterface
+    int mm_tab = 0;           // 0 = Globals & Telemetry, 1 = CreateInterface
+    int sound_tab = 0;        // 0 = Globals & Telemetry, 1 = CreateInterface
+    int vtable_selected = 0;
+    int vtable_view_tab = 0;  // 0 = Classified Only, 1 = All Slots
+    int test_filter_tab = 0;  // 0 = All, 1 = Passed, 2 = Failed, 3 = In-Match
     int telemetry_filter = 0; // Dropdown filter: 0 = All, 1 = Player & Camera, 2 = World & Match
 
     char module_filter[128]{};
     char client_filter[128]{};
     char class_filter[128]{};
     char field_filter[128]{};
+    char vtable_filter[128]{};
+    char test_search[128]{};
+    cs2::app::TestSuiteReport test_report;
     char log_filter[128]{};
     bool log_autoscroll = true;
 
