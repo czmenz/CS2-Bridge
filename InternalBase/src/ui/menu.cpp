@@ -90,7 +90,7 @@ void render_loading_overlay() {
         ImGuiWindowFlags_NoSavedSettings |
         ImGuiWindowFlags_NoMove;
 
-    if (ImGui::Begin("CS2-Bridge Loader", nullptr, kLoadFlags)) {
+    if (ImGui::Begin("CS2-Bridge InternalBase v0.1.0 Loader", nullptr, kLoadFlags)) {
         ImVec4 title_col = failed
             ? ImVec4(0.92f, 0.34f, 0.34f, 1.0f)
             : (finished ? ImVec4(0.24f, 0.81f, 0.56f, 1.0f) : ImVec4(0.36f, 0.55f, 1.00f, 1.0f));
@@ -144,7 +144,7 @@ void render_watermark() {
         ImGuiWindowFlags_NoMove;
 
     if (ImGui::Begin("##CS2BridgeWatermark", nullptr, kHudFlags)) {
-        ImGui::TextColored(ImVec4(0.36f, 0.55f, 1.00f, 1.0f), "CS2-Bridge");
+        ImGui::TextColored(ImVec4(0.36f, 0.55f, 1.00f, 1.0f), "CS2-Bridge v%s", kInternalBuildVersion);
         ImGui::SameLine();
         ImGui::Text("|  %.0f FPS  |", fps);
         ImGui::SameLine();
@@ -196,7 +196,9 @@ void render_menu() {
     if (!g_cfg.menu_open) return;
 
     ImGui::SetNextWindowSize(ImVec2(680, 520), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("CS2-Bridge InternalBase", &g_cfg.menu_open, ImGuiWindowFlags_NoCollapse)) {
+    char title[64]{};
+    std::snprintf(title, sizeof(title), "CS2-Bridge InternalBase v%s", kInternalBuildVersion);
+    if (ImGui::Begin(title, &g_cfg.menu_open, ImGuiWindowFlags_NoCollapse)) {
         {
             const auto ht = hooks::get_telemetry();
             const float fps = ht.fps > 1.0f ? ht.fps : ImGui::GetIO().Framerate;

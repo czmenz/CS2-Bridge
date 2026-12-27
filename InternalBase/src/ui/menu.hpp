@@ -2,6 +2,8 @@
 
 namespace cs2::internal::ui {
 
+inline constexpr const char* kInternalBuildVersion = "0.1.0";
+
 struct MenuConfig {
     bool menu_open = true;
 

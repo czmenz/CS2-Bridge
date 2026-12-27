@@ -5,7 +5,7 @@ All notable changes to **CS2-Bridge** (`Dashboard/` and `InternalBase/`) are doc
 ## [0.4.0] - 2026-12-27
 
 ### Added
-- **Zero-Hardcode C++20 `InternalBase` (`InternalBase/` -> `CS2Internal.dll`):**
+- **Zero-Hardcode C++20 `InternalBase` v0.1.0 (`InternalBase/` -> `CSInternal-0.1.0.dll`):**
   - Modular SDK architecture under `InternalBase/src/sdk/` (`scanner/`, `interfaces/`, `input/`, `patterns/`, `offsets/`, `entities/`) and `InternalBase/src/math/` with **zero hardcoded offsets, zero static byte patterns (`? ? ?`), zero prolog heuristics, and zero slot fallbacks**.
   - **Multi-Scope Runtime `SchemaManager` & A2x-Style `offsets/db/` Layout:**
     - Dynamically indexes all `19` live `schemasystem.dll` TypeScopes (`4,625` classes, `30,489` fields) using a `thread_local` memory-region cache and `CSchemaType*` type resolution.

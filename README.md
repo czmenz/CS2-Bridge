@@ -14,7 +14,7 @@
 | Component | Status | Last Update | Description |
 | :--- | :--- | :--- | :--- |
 | **`CS2Dashboard`** (`Dashboard/`) | **Active** (`v0.4.0`) | `2026-12-27` | Standalone borderless DX11 live inspector, 18-DLL dynamic dumper, VTable analyzer, Auto Pattern Engine, and A2x-style `--dump-sdk` generator. |
-| **`Internal Base`** (`InternalBase/`) | **Active** (`v0.4.0`) | `2026-12-27` | Zero-hardcode C++20 internal base (`MinHook` + `ImGui` DX11) with instant Loading Progress overlay, `offsets/db/` across 19 DLLs, FPS & Tick Monitor, Aimbot, ESP, Camera/FOV/Aspect Ratio & unlocked Viewmodel Changer. |
+| **`Internal Base`** (`InternalBase/`) | **Active** (`v0.1.0`) | `2026-12-27` | Zero-hardcode C++20 internal base (`MinHook` + `ImGui` DX11) with instant Loading Progress overlay, `offsets/db/` across 19 DLLs, FPS & Tick Monitor, Aimbot, ESP, Camera/FOV/Aspect Ratio & unlocked Viewmodel Changer. |
 | **`External Base`** | *In Future* | Planned | Standalone zero-hardcode external C++20 cheat base powered by `CS2-Bridge` runtime reflection. |
 | **`CS2 Bridge Open`** | *In Future* | Planned | Open-source custom cheat built on top of the `CS2-Bridge` dynamic SDK. |
 
