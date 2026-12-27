@@ -3,9 +3,20 @@
 > **Warning:** The entire source code of this repository is generated using artificial intelligence (AI).
 
 > **Status: Work in Progress (Experimental R&D)**  
-> Open-source dynamic auto-dumper, runtime memory reflection framework, and **CS2Dashboard** external live inspector (`Dashboard/`).
+> Open-source dynamic auto-dumper, runtime memory reflection framework, **CS2Dashboard** (`Dashboard/`), and zero-hardcode **InternalBase** (`InternalBase/`).
 
-**CS2-Bridge** dynamically discovers Counter-Strike 2 (`cs2.exe`) vtables, Source 2 `SchemaSystem` classes/fields, `CreateInterface` exports, input `buttons`, and live entity pointers directly from process memory at runtime, with **no hardcoded game offsets** and **no static byte signatures**.
+**CS2-Bridge** dynamically discovers Counter-Strike 2 (`cs2.exe`) vtables, Source 2 `SchemaSystem` classes/fields (`19` DLL TypeScopes, `4,625` classes, `30,489` fields), `CreateInterface` exports, input `buttons`, `CViewSetup` renderer offsets, and live entity pointers directly from process memory at runtime, with **no hardcoded game offsets** and **no static byte signatures**.
+
+---
+
+## Project Roadmap & Components
+
+| Component | Status | Last Update | Description |
+| :--- | :--- | :--- | :--- |
+| **`CS2Dashboard`** (`Dashboard/`) | **Active** (`v0.4.0`) | `2026-12-27` | Standalone borderless DX11 live inspector, 18-DLL dynamic dumper, VTable analyzer, Auto Pattern Engine, and A2x-style `--dump-sdk` generator. |
+| **`Internal Base`** (`InternalBase/`) | **Active** (`v0.4.0`) | `2026-12-27` | Zero-hardcode C++20 internal base (`MinHook` + `ImGui` DX11) with instant Loading Progress overlay, `offsets/db/` across 19 DLLs, FPS & Tick Monitor, Aimbot, ESP, Camera/FOV/Aspect Ratio & unlocked Viewmodel Changer. |
+| **`External Base`** | *In Future* | Planned | Standalone zero-hardcode external C++20 cheat base powered by `CS2-Bridge` runtime reflection. |
+| **`CS2 Bridge Open`** | *In Future* | Planned | Open-source custom cheat built on top of the `CS2-Bridge` dynamic SDK. |
 
 ---
 
@@ -29,58 +40,6 @@ Full interactive documentation, beginner's guide (offsets, byte patterns vs. liv
 
 ---
 
-## Project Layout (`Dashboard/`)
-
-```text
-Dashboard/
-  CMakeLists.txt
-  assets/fonts/                 # Inter, JetBrains Mono, Russo One, FontAwesome 6 Solid
-  ext/
-    imgui/                      # Dear ImGui + Win32 + DirectX 11 backends
-  src/
-    main.cpp                    # Borderless DWM-rounded Win32 + DX11 loop & --cli mode
-    core/
-      memory.hpp / .cpp         # ProcessReader, MemoryMap (VirtualQueryEx), PE sections
-      rtti.hpp / .cpp           # MSVC x64 RTTI primary vtable & singleton resolver
-      interfaces.hpp / .cpp     # CreateInterface / InterfaceReg PE export decoder
-    schema/
-      schema_types.hpp          # Dynamic SchemaLayout, SchemaField, SchemaClassDump
-      schema_layout.hpp / .cpp  # Heuristic C_BaseEntity field layout detector
-      schema_dumper.hpp / .cpp  # CSchemaSystem -> TypeScope -> CUtlTSHash walker
-    modules/client/
-      client_types.hpp          # Client offsets, buttons, interfaces, telemetry structs
-      client_dumper.hpp / .cpp  # client.dll dynamic globals, ViewMatrix, GlobalVars, ViewAngles
-      client_extras.hpp / .cpp  # ConVar sensitivity, KeyButton_t scanner, CreateInterface
-      client_telemetry.hpp/.cpp # Live LocalPawn, Controller, GameRules, ViewMatrix, Buttons
-    modules/inputsystem/
-      inputsystem_types.hpp     # InputSystem offsets, interfaces, and HWND telemetry structs
-      inputsystem_dumper.hpp/.cpp # inputsystem.dll dwInputSystem, dwInputStackSystem, live HWND
-    modules/matchmaking/
-      matchmaking_types.hpp     # Matchmaking offsets, interfaces, and vtable telemetry structs
-      matchmaking_dumper.hpp/.cpp # matchmaking.dll dwGameTypes, dwMatchFramework, live vtable
-    modules/soundsystem/
-      soundsystem_types.hpp     # SoundSystem offsets, interfaces, and vtable telemetry structs
-      soundsystem_dumper.hpp/.cpp # soundsystem.dll CSoundSystem, SoundOpSystem, SoundBugBugService
-    modules/engine2/
-      engine2_types.hpp         # Engine2 offsets, CNetworkGameClient sub-offsets, telemetry structs
-      engine2_dumper.hpp/.cpp   # engine2.dll BuildNumber, WindowSize, NetworkGameClient, 34 interfaces
-    modules/<remaining 13 dlls>/ # Dedicated dumpers for schemasystem, tier0 (4140+ ConVars), networksystem,
-                                 # resourcesystem, vphysics2, panorama, rendersystemdx11, materialsystem2,
-                                 # scenesystem, worldrenderer, animationsystem, particles, localize
-    app/
-      bridge_state.hpp          # Thread-safe UI snapshot
-      bridge_app.hpp / .cpp     # Background discovery, Menu <-> Match sync & polling
-    ui/
-      icons_fa.hpp              # Verified FontAwesome 6 Solid UTF-8 glyph constants
-      theme.hpp / .cpp          # Documentation-matched dark palette, font loader, animations
-      widgets.hpp / .cpp        # Seamless titlebar, cards, animated toggles/dropdowns, context menu
-      splash.hpp / .cpp         # Russo One "CS" -> "2 Bridge" animated startup splash
-      shell.hpp / .cpp          # Fixed sidebar + page router + toast notifications
-      pages/                    # Overview, Modules, client, inputsystem, matchmaking, soundsystem, engine2, Telemetry, Schema, VTables, Testing, Logs
-```
-
----
-
 ## Building & Running `CS2Dashboard`
 
 ### Requirements
@@ -96,7 +55,7 @@ cmake -S Dashboard -B Dashboard/build -A x64
 cmake --build Dashboard/build --config Release -j
 ```
 
-### Run GUI or CLI Self-Test
+### Run GUI, CLI Self-Test, or SDK Export
 
 ```powershell
 # Borderless Rounded Desktop Dashboard (all fonts & icon embedded in the standalone EXE)
@@ -104,6 +63,9 @@ cmake --build Dashboard/build --config Release -j
 
 # Console self-test
 .\Dashboard\build\Release\CS2Dashboard.exe --cli
+
+# Regenerate A2x-style dynamic offsets/db/*.hpp headers from live schemasystem.dll
+.\Dashboard\build\Release\CS2Dashboard.exe --dump-sdk InternalBase/src/sdk/offsets
 ```
 
 ---
@@ -119,6 +81,21 @@ python Tests/run_all.py
 
 ---
 
+## Building & Using `InternalBase` (`CS2Internal.dll`)
+
+`InternalBase/` is a zero-hardcode C++20 internal base (`MinHook` + `ImGui` DX11) that resolves `CreateInterface`, MSVC RTTI singletons/vtables, `VEngineCvar007`, `KeyButton_t` states, dynamic function hooks (`Present`, `FrameStageNotify`, `CreateMove`, `OverrideView`, `CalcView`, `ClampViewmodel`), and all `19` loaded `schemasystem.dll` TypeScopes inside `cs2.exe -insecure`.
+
+```powershell
+cmake -S InternalBase -B InternalBase/build -A x64
+cmake --build InternalBase/build --config Release -j
+```
+
+- **Instant Loading Overlay:** On injection, DX11 `Present` hooks immediately and shows a live Loading Progress Box (`0% - 100%`) as interfaces, all 19 schema scopes, ConVars, KeyButtons, dynamic signatures, and engine hooks initialize.
+- **UI & Monitoring:** Tabs for `Combat`, `Visuals`, `Camera & View`, `Misc`, `SDK & Status`, and `Modules & Patterns`, plus a live FPS & Tick HUD (`FrameStageNotify`, `CreateMove`, `CalcView`).
+- **Controls:** `INSERT` toggles the ImGui menu (automatically unlocking/re-locking the game cursor via `ClipCursor`, `SetCursorPos`, `WM_INPUT`, and `WM_MOUSE*`), `DELETE` cleanly unhooks and unloads `CS2Internal.dll`.
+
+---
+
 ## Disclaimer
 
-This repository is for **educational, reverse-engineering research, and offline testing** (`-insecure`) only. Do not attach external memory readers to live VAC-secured online servers.
+This repository is for **educational, reverse-engineering research, and offline testing** (`-insecure`) only. Do not attach external or internal research tools to live VAC-secured online servers.

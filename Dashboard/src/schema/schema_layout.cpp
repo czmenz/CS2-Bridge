@@ -104,6 +104,33 @@ bool detect_fields_on_info(
                     out_layout.offset_slot = o_slot;
                     out_layout.fields_ptr_off = ptr_off;
                     out_layout.field_count_off = *best_count_off;
+
+                    // Probe CSchemaType* slot + its type-name string offset using known "m_iHealth" -> "int32"
+                    for (uint16_t i = 0; i < best_count; ++i) {
+                        size_t base = static_cast<size_t>(i) * stride;
+                        uintptr_t np = 0;
+                        std::memcpy(&np, all_fields.data() + base + *name_slot, sizeof(np));
+                        auto fn = reader.read_cstr(np, 64);
+                        if (!fn || *fn != "m_iHealth") continue;
+                        for (uint32_t t_slot = 0; t_slot + 8 <= stride; t_slot += 8) {
+                            if (t_slot == *name_slot || t_slot == (o_slot & ~7u)) continue;
+                            uintptr_t tp = 0;
+                            std::memcpy(&tp, all_fields.data() + base + t_slot, sizeof(tp));
+                            if (!mem.is_readable(tp, 0x28)) continue;
+                            for (uint32_t tn_off = 0; tn_off <= 0x20; tn_off += 8) {
+                                auto sp = reader.read<uintptr_t>(tp + tn_off);
+                                if (!sp || !mem.is_readable(*sp, 6)) continue;
+                                auto ts = reader.read_cstr(*sp, 32);
+                                if (ts && (*ts == "int32" || *ts == "int32_t")) {
+                                    out_layout.type_slot = t_slot;
+                                    out_layout.type_name_off = tn_off;
+                                    break;
+                                }
+                            }
+                            if (out_layout.type_slot) break;
+                        }
+                        break;
+                    }
                     return true;
                 }
             }

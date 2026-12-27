@@ -38,6 +38,8 @@ public:
 
     BridgeSnapshot get_snapshot() const;
     const cs2::schema::SchemaClassDump* query_schema_class(const std::string& class_name);
+    std::vector<std::string> query_type_scopes();
+    std::vector<cs2::schema::SchemaClassDump> query_scope_classes(const std::string& scope_name);
 
     BridgeSnapshot run_sync_scan();
 

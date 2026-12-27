@@ -77,47 +77,63 @@ void render_client_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& 
     for (const auto& g : snap.client.globals) {
         if (g.found) ++g_found;
     }
+    size_t vs_found = 0;
+    for (const auto& v : snap.client.view_setup) {
+        if (v.found) ++vs_found;
+    }
     size_t b_found = 0;
     for (const auto& b : snap.client.buttons) {
         if (b.found) ++b_found;
     }
     ImGui::TextColored(ThemeColors::TextSecondary,
-                       "Globals: %zu/%zu  |  Buttons: %zu/%zu  |  Interfaces: %zu  |  Right-click any row to copy",
+                       "Globals: %zu/%zu  |  CViewSetup: %zu/%zu  |  Buttons: %zu/%zu  |  Interfaces: %zu  |  Right-click any row to copy",
                        g_found, snap.client.globals.size(),
+                       vs_found, snap.client.view_setup.size(),
                        b_found, snap.client.buttons.size(),
                        snap.client.interfaces.size());
     ImGui::Dummy(ImVec2(0, 6));
 
-    const char* tabs[] = {"Dynamic Globals", "Input Buttons", "CreateInterface", "Key Schema Fields"};
-    widgets::segmented_tabs(state, "ClientTabs", tabs, 4, &state.client_tab);
+    const char* tabs[] = {"Dynamic Globals", "CViewSetup", "Input Buttons", "CreateInterface", "Key Schema Fields"};
+    widgets::segmented_tabs(state, "ClientTabs", tabs, 5, &state.client_tab);
     ImGui::Dummy(ImVec2(0, 6));
 
     ImGui::SetNextItemWidth(340.0f);
-    ImGui::InputTextWithHint("##ClientFilter", ICON_FA_MAGNIFYING_GLASS "  Filter symbol, button, interface, or field...",
+    ImGui::InputTextWithHint("##ClientFilter", ICON_FA_MAGNIFYING_GLASS "  Filter namespace, symbol, button, interface, or field...",
                              state.client_filter, sizeof(state.client_filter));
     ImGui::Dummy(ImVec2(0, 6));
 
-    if (state.client_tab == 0) {
+    if (state.client_tab == 0 || state.client_tab == 1) {
+        const auto& entries = (state.client_tab == 0) ? snap.client.globals : snap.client.view_setup;
         const widgets::CustomColumn cols[] = {
-            {"Symbol",           255.0f},
+            {"Namespace",        115.0f},
+            {"Symbol",           235.0f},
             {"Status",           82.0f},
-            {"RVA",              98.0f},
-            {"Live Value",       200.0f},
+            {"RVA",              95.0f},
+            {"Live Value",       185.0f},
             {"Discovery Method", 0.0f},
         };
-        if (widgets::begin_custom_list("ClientGlobalsList", cols, 5)) {
+        if (widgets::begin_custom_list(state.client_tab == 0 ? "ClientGlobalsList" : "ClientViewSetupList", cols, 6)) {
             int row_idx = 0;
-            for (const auto& g : snap.client.globals) {
-                if (!icontains(g.name, state.client_filter) && !icontains(g.method, state.client_filter)) continue;
+            for (const auto& g : entries) {
+                if (!icontains(g.ns, state.client_filter) &&
+                    !icontains(g.name, state.client_filter) &&
+                    !icontains(g.method, state.client_filter)) {
+                    continue;
+                }
                 widgets::begin_custom_row(state, row_idx++, 34.0f);
-                widgets::symbol_context_menu(state, "##ClGlobCtx", g.name, g.rva, g.live_ptr);
+                widgets::symbol_context_menu(state, "##ClGlobCtx", g.ns + "::" + g.name, g.rva, g.live_ptr);
 
                 widgets::custom_cell(0);
+                if (fonts().mono) ImGui::PushFont(fonts().mono);
+                ImGui::TextColored(ThemeColors::TextSecondary, "%s", g.ns.c_str());
+                if (fonts().mono) ImGui::PopFont();
+
+                widgets::custom_cell(1);
                 if (fonts().mono) ImGui::PushFont(fonts().mono);
                 ImGui::TextUnformatted(g.name.c_str());
                 if (fonts().mono) ImGui::PopFont();
 
-                widgets::custom_cell(1);
+                widgets::custom_cell(2);
                 if (g.found) {
                     widgets::status_pill("FOUND", widgets::PillTone::Success);
                 } else if (g.contextual_wait) {
@@ -126,7 +142,7 @@ void render_client_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& 
                     widgets::status_pill("MISS", widgets::PillTone::Danger);
                 }
 
-                widgets::custom_cell(2);
+                widgets::custom_cell(3);
                 if (g.found) {
                     if (fonts().mono) ImGui::PushFont(fonts().mono);
                     ImGui::TextColored(ThemeColors::Blue, "0x%X", g.rva);
@@ -135,21 +151,21 @@ void render_client_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& 
                     ImGui::TextColored(ThemeColors::TextTertiary, "-");
                 }
 
-                widgets::custom_cell(3);
+                widgets::custom_cell(4);
                 std::string prev = build_live_global_preview(g, snap.telemetry);
                 if (fonts().mono) ImGui::PushFont(fonts().mono);
                 ImGui::TextColored(g.found ? ThemeColors::TextPrimary : ThemeColors::TextTertiary,
                                    "%s", prev.empty() ? "-" : prev.c_str());
                 if (fonts().mono) ImGui::PopFont();
 
-                widgets::custom_cell(4);
+                widgets::custom_cell(5);
                 ImGui::TextColored(ThemeColors::TextSecondary, "%s", g.method.c_str());
 
                 widgets::end_custom_row();
             }
         }
         widgets::end_custom_list();
-    } else if (state.client_tab == 1) {
+    } else if (state.client_tab == 2) {
         const auto& btns = snap.telemetry.button_states.empty()
                                ? snap.client.buttons
                                : snap.telemetry.button_states;
@@ -197,7 +213,7 @@ void render_client_page(const cs2::app::BridgeSnapshot& snap, DashboardUiState& 
             }
         }
         widgets::end_custom_list();
-    } else if (state.client_tab == 2) {
+    } else if (state.client_tab == 3) {
         const widgets::CustomColumn cols[] = {
             {"Interface Name",    290.0f},
             {"RVA",               125.0f},

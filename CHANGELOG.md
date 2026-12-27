@@ -1,6 +1,25 @@
 # Changelog
 
-All notable changes to **CS2-Bridge** (`Dashboard/` C++20 dynamic inspector & dumper) are documented in this file.
+All notable changes to **CS2-Bridge** (`Dashboard/` and `InternalBase/`) are documented in this file.
+
+## [0.4.0] - 2026-12-27
+
+### Added
+- **Zero-Hardcode C++20 `InternalBase` (`InternalBase/` -> `CS2Internal.dll`):**
+  - Modular SDK architecture under `InternalBase/src/sdk/` (`scanner/`, `interfaces/`, `input/`, `patterns/`, `offsets/`, `entities/`) and `InternalBase/src/math/` with **zero hardcoded offsets, zero static byte patterns (`? ? ?`), zero prolog heuristics, and zero slot fallbacks**.
+  - **Multi-Scope Runtime `SchemaManager` & A2x-Style `offsets/db/` Layout:**
+    - Dynamically indexes all `19` live `schemasystem.dll` TypeScopes (`4,625` classes, `30,489` fields) using a `thread_local` memory-region cache and `CSchemaType*` type resolution.
+    - Clean per-module header & binding layout directly inside `InternalBase/src/sdk/offsets/db/` (`offsets.hpp`, `buttons.hpp`, `client.hpp` including `CViewSetup`, plus `engine2.hpp`, `animationsystem.hpp`, `vphysics2.hpp`, `soundsystem.hpp`, `particles.hpp`, `worldrenderer.hpp`, `scenesystem.hpp`, `networksystem.hpp`, `schemasystem.hpp`, `resourcesystem.hpp`, `rendersystemdx11.hpp`, `materialsystem2.hpp`, `meshsystem.hpp`, `pulse_system.hpp`, `steamaudio.hpp`, `scenefilecache.hpp`, `host.hpp`, `server.hpp`).
+  - **Instant DX11 `Present` Hook & Loading Progress Box (`main.cpp`, `hooks.cpp`, `menu.cpp`):**
+    - Hooks DX11 `Present` immediately on DLL attach and renders a live `0% - 100%` Loading Progress Box with per-step logs while SDK discovery runs asynchronously.
+  - **Engine Hooks & Live FPS / Tick Monitor (`hooks.cpp`, `menu.cpp`):**
+    - Dynamically resolves and hooks `Present`, `FrameStageNotify`, `CreateMove`, `OverrideView`, `CalcView`, and `ClampViewmodel`.
+    - Live FPS, `FrameStageNotify` (`ticks/s`, `last_stage`), `CreateMove` (`ticks/s`), and `CalcView` HUD watermark (`Show FPS & Tick HUD`) and in-menu status bar.
+  - **Gameplay & Visual Features (`features/combat/`, `features/visuals/`, `features/misc/`):**
+    - Aimbot (`aimbot.cpp`), 2D Player ESP (`esp.cpp`), Camera FOV Changer, Horizontal / Vertical Aspect Ratio Changer (`CalcView` pre/post `m_nAspectFlags` bit `0x02` handling with clean native restore on disable), unlocked Viewmodel Changer (`ClampViewmodel` bypass + `viewmodel_presetpos = 0` + post-`CalcView` `m_flViewmodelFov` override), Bunnyhop, No Flash, and automatic menu cursor unlock/lock (`INSERT` / `DELETE`).
+- **`CS2Dashboard` Enhancements (`Dashboard/`):**
+  - Added dynamic `CViewSetup` layout extraction (`m_flFov`, `m_flViewmodelFov`, `m_vecOrigin`, `m_angViewAngles`, `m_flAspectRatio`, `m_nAspectFlags`, `m_flNearZ`, `m_flFarZ`) into its own clean `CViewSetup` tab and `--cli` section, plus `Namespace` column (`client_dll`, `tier0_dll`) in `client.dll Dynamic Inspector`.
+  - Added multi-scope `CSchemaType*` type extraction (`schema_layout.cpp`, `schema_dumper.cpp`) and `--dump-sdk <out_dir>` CLI generator in `Dashboard/src/main.cpp` emitting `offsets/db/*.hpp` with live type comments.
 
 ## [0.3.0] - 2026-12-27
 

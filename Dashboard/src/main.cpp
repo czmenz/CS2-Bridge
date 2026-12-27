@@ -13,9 +13,13 @@
 #include <dwmapi.h>
 
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <thread>
+#include <unordered_set>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -276,11 +280,21 @@ int run_cli_mode() {
 
     std::printf("\nclient.dll Dynamic Globals (%zu):\n", snap.client.globals.size());
     for (const auto& g : snap.client.globals) {
-        std::printf("  %-38s %s rva=0x%X (%s)\n",
+        std::printf("  %-12s %-36s %s rva=0x%X (%s)\n",
+                    g.ns.c_str(),
                     g.name.c_str(),
                     g.found ? "FOUND" : (g.contextual_wait ? "WAIT " : "MISS "),
                     g.rva,
                     g.preview.c_str());
+    }
+
+    std::printf("\nCViewSetup Struct Offsets (%zu):\n", snap.client.view_setup.size());
+    for (const auto& v : snap.client.view_setup) {
+        std::printf("  %-24s %s +0x%X (%s)\n",
+                    v.name.c_str(),
+                    v.found ? "FOUND" : "MISS ",
+                    v.rva,
+                    v.preview.c_str());
     }
 
     std::printf("\nclient.dll Buttons (%zu):\n", snap.client.buttons.size());
@@ -331,9 +345,201 @@ int run_cli_mode() {
     return snap.attached ? 0 : 1;
 }
 
+std::string sanitize_cpp_ident(const std::string& raw) {
+    if (raw.empty()) return "";
+    std::string out;
+    out.reserve(raw.size() + 2);
+    for (size_t i = 0; i < raw.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(raw[i]);
+        if (std::isalnum(c) || c == '_') {
+            out.push_back(static_cast<char>(c));
+        } else {
+            return "";
+        }
+    }
+    if (std::isdigit(static_cast<unsigned char>(out[0]))) {
+        out.insert(out.begin(), '_');
+    }
+    static const std::unordered_set<std::string> kKeywords = {
+        "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor",
+        "bool", "break", "case", "catch", "char", "char8_t", "char16_t", "char32_t",
+        "class", "compl", "concept", "const", "consteval", "constexpr", "constinit",
+        "const_cast", "continue", "co_await", "co_return", "co_yield", "decltype",
+        "default", "delete", "do", "double", "dynamic_cast", "else", "enum",
+        "explicit", "export", "extern", "false", "float", "for", "friend", "goto",
+        "if", "inline", "int", "long", "mutable", "namespace", "new", "noexcept",
+        "not", "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected",
+        "public", "register", "reinterpret_cast", "requires", "return", "short",
+        "signed", "sizeof", "static", "static_assert", "static_cast", "struct",
+        "switch", "template", "this", "thread_local", "throw", "true", "try",
+        "typedef", "typeid", "typename", "union", "unsigned", "using", "virtual",
+        "void", "volatile", "wchar_t", "while", "xor", "xor_eq", "NULL"
+    };
+    if (kKeywords.count(out)) {
+        out.push_back('_');
+    }
+    return out;
+}
+
+int run_dump_sdk_mode(const std::wstring& cmd_line) {
+    HANDLE h_out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (!h_out || h_out == INVALID_HANDLE_VALUE || GetFileType(h_out) == FILE_TYPE_UNKNOWN) {
+        if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+            FILE* fp = nullptr;
+            freopen_s(&fp, "CONOUT$", "w", stdout);
+            freopen_s(&fp, "CONOUT$", "w", stderr);
+        }
+    }
+
+    std::filesystem::path out_dir = "InternalBase/src/sdk/offsets";
+    if (const wchar_t* flag = std::wcsstr(cmd_line.c_str(), L"--dump-sdk")) {
+        const wchar_t* p = flag + 10;
+        while (*p == L' ' || *p == L'\t') ++p;
+        if (*p) {
+            std::wstring arg;
+            if (*p == L'"') {
+                ++p;
+                while (*p && *p != L'"') arg.push_back(*p++);
+            } else {
+                while (*p && *p != L' ' && *p != L'\t') arg.push_back(*p++);
+            }
+            if (!arg.empty()) out_dir = arg;
+        }
+    }
+
+    cs2::app::BridgeApp app;
+    auto snap = app.run_sync_scan();
+    if (!snap.attached || !snap.schema_ready) {
+        std::printf("ERROR: CS2 not attached or SchemaSystem not ready (%s)\n", snap.status_text.c_str());
+        return 1;
+    }
+
+    auto scopes = app.query_type_scopes();
+    if (scopes.empty()) scopes.push_back("client.dll");
+
+    std::filesystem::create_directories(out_dir / "db");
+
+    auto dll_to_stem = [](const std::string& dll) {
+        std::string s = dll;
+        size_t pos = s.rfind(".dll");
+        if (pos != std::string::npos && pos + 4 == s.size()) {
+            s.resize(pos);
+        }
+        std::string clean;
+        for (char c : s) {
+            unsigned char uc = static_cast<unsigned char>(c);
+            clean.push_back(std::isalnum(uc) ? static_cast<char>(std::tolower(uc)) : '_');
+        }
+        return clean.empty() ? std::string("module") : clean;
+    };
+
+    size_t total_scopes = 0;
+    size_t total_classes = 0;
+    size_t total_fields = 0;
+    std::vector<std::string> emitted_headers;
+
+    for (const auto& scope : scopes) {
+        std::string stem = dll_to_stem(scope);
+        std::string ns_name = stem;
+        auto classes = app.query_scope_classes(scope);
+
+        std::ofstream h_db(out_dir / "db" / (stem + ".hpp"), std::ios::trunc);
+        if (!h_db) continue;
+
+        size_t sc_classes = 0;
+        size_t sc_fields = 0;
+        std::unordered_set<std::string> seen_classes;
+        std::vector<std::string> bind_class_ids;
+
+        h_db << "#pragma once\n\n"
+             << "#include <cstddef>\n"
+             << "#include <cstdint>\n\n"
+             << "// Module: " << scope << " (" << classes.size() << " schema classes from live schemasystem.dll)\n"
+             << "// ZERO hardcoded offsets: every field initializes to 0 and binds dynamically at runtime.\n"
+             << "namespace cs2::internal::sdk::Offsets::" << ns_name << " {\n\n";
+
+        if (stem == "client") {
+            h_db << "// Non-schema renderer CViewSetup struct (decoded dynamically from OverrideView + CalcView)\n"
+                 << "namespace CViewSetup {\n"
+                 << "    inline std::ptrdiff_t m_flFov = 0;          // float32\n"
+                 << "    inline std::ptrdiff_t m_flViewmodelFov = 0; // float32\n"
+                 << "    inline std::ptrdiff_t m_vecOrigin = 0;      // Vec3\n"
+                 << "    inline std::ptrdiff_t m_angViewAngles = 0;  // QAngle\n"
+                 << "    inline std::ptrdiff_t m_flAspectRatio = 0;  // float32\n"
+                 << "    inline std::ptrdiff_t m_nAspectFlags = 0;   // uint8 (bit 0x02 custom aspect flag)\n"
+                 << "    inline std::ptrdiff_t m_flNearZ = 0;        // float32\n"
+                 << "    inline std::ptrdiff_t m_flFarZ = 0;         // float32\n"
+                 << "} // namespace CViewSetup\n\n";
+        }
+
+        std::string bind_body;
+        bind_body.reserve(classes.size() * 64);
+
+        for (const auto& cls : classes) {
+            std::string cls_id = sanitize_cpp_ident(cls.name);
+            if (cls_id.empty() || cls_id == "CViewSetup" || cls_id == "detail" || !seen_classes.insert(cls_id).second) continue;
+            if (cls.fields.empty()) continue;
+
+            std::unordered_set<std::string> seen_fields;
+            std::vector<const cs2::schema::SchemaField*> valid_fields;
+            std::vector<std::string> valid_ids;
+            for (const auto& f : cls.fields) {
+                std::string fld_id = sanitize_cpp_ident(f.name);
+                if (fld_id.empty() || fld_id == cls_id || fld_id == "bind" || !seen_fields.insert(fld_id).second) continue;
+                valid_fields.push_back(&f);
+                valid_ids.push_back(std::move(fld_id));
+            }
+            if (valid_fields.empty()) continue;
+
+            ++sc_classes;
+            bind_class_ids.push_back(cls_id);
+            h_db << "namespace " << cls_id << " {\n";
+            bind_body += "    // " + cls_id + "\n";
+
+            for (size_t i = 0; i < valid_fields.size(); ++i) {
+                const auto* f = valid_fields[i];
+                const auto& fld_id = valid_ids[i];
+                std::string comment = f->type_name.empty() ? "" : (" // " + f->type_name);
+                h_db << "    inline std::ptrdiff_t " << fld_id << " = 0;" << comment << "\n";
+                bind_body += "    " + cls_id + "::" + fld_id
+                    + " = static_cast<std::ptrdiff_t>(resolve(\"" + scope + "\", \"" + cls.name + "\", \"" + f->name + "\"));\n";
+                ++sc_fields;
+            }
+            h_db << "} // namespace " << cls_id << "\n\n";
+        }
+
+        h_db << "namespace detail {\n"
+             << "using SchemaResolveFn = uint32_t (*)(const char* scope, const char* class_name, const char* field_name);\n"
+             << "inline void bind_all(SchemaResolveFn resolve) {\n"
+             << bind_body
+             << "}\n} // namespace detail\n\n"
+             << "} // namespace cs2::internal::sdk::Offsets::" << ns_name << "\n";
+
+        if (sc_classes == 0 && stem != "client") {
+            h_db.close();
+            std::filesystem::remove(out_dir / "db" / (stem + ".hpp"));
+            continue;
+        }
+
+        ++total_scopes;
+        total_classes += sc_classes;
+        total_fields += sc_fields;
+        emitted_headers.push_back(stem);
+        std::printf("  scope %-24s -> db/%s.hpp (classes=%zu fields=%zu)\n",
+                    scope.c_str(), stem.c_str(), sc_classes, sc_fields);
+    }
+
+    std::printf("SDK_DUMP_OK scopes=%zu classes=%zu fields=%zu dir=%s\n",
+                total_scopes, total_classes, total_fields, out_dir.string().c_str());
+    return 0;
+}
+
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR lpCmdLine, int) {
+    if (lpCmdLine && std::wcsstr(lpCmdLine, L"--dump-sdk") != nullptr) {
+        return run_dump_sdk_mode(lpCmdLine);
+    }
     if (lpCmdLine && std::wcsstr(lpCmdLine, L"--cli") != nullptr) {
         return run_cli_mode();
     }

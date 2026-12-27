@@ -659,25 +659,136 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
         }
     }
 
-    // 2. Source2Client002 hooks (LevelInit, LevelShutdown, FrameStageNotify)
+    // 2. Unified dynamic String XREF & VTable Call-Graph resolvers (matching InternalBase)
+    auto find_str_xref_fns = [&](const char* str_lit, bool exact) -> std::vector<uint32_t> {
+        std::vector<uint32_t> out;
+        const size_t slen = std::strlen(str_lit);
+        const size_t mlen = exact ? (slen + 1) : slen;
+        std::vector<uint32_t> str_rvas;
+        for (const auto& sec : client_mod_->sections) {
+            if (!sec.readable() || sec.executable()) continue;
+            const auto& buf = sec_cache_.get_section(reader_, *client_mod_, sec);
+            for (size_t i = 0; i + mlen <= buf.size(); ++i) {
+                if (std::memcmp(buf.data() + i, str_lit, mlen) == 0 &&
+                    (!exact || i == 0 || buf[i - 1] == 0)) {
+                    str_rvas.push_back(sec.va + static_cast<uint32_t>(i));
+                }
+            }
+        }
+        if (str_rvas.empty()) return out;
+
+        for (const auto& sec : client_mod_->sections) {
+            if (!sec.executable()) continue;
+            const auto& text = sec_cache_.get_section(reader_, *client_mod_, sec);
+            for (size_t off = 0; off + 7 <= text.size(); ++off) {
+                if ((text[off] == 0x48 || text[off] == 0x4C) && text[off + 1] == 0x8D && (text[off + 2] & 0xC7) == 0x05) {
+                    int32_t disp = 0;
+                    std::memcpy(&disp, text.data() + off + 3, sizeof(disp));
+                    uint32_t target_rva = sec.va + static_cast<uint32_t>(off + 7 + disp);
+                    if (std::find(str_rvas.begin(), str_rvas.end(), target_rva) != str_rvas.end()) {
+                        size_t fn = off;
+                        while (fn > 1 && !(text[fn - 1] == 0xCC && text[fn - 2] == 0xCC)) {
+                            --fn;
+                        }
+                        out.push_back(sec.va + static_cast<uint32_t>(fn));
+                    }
+                }
+            }
+        }
+        return out;
+    };
+
+    auto find_vt_slot_calling = [&](const cs2::core::VTableDump& vt, const std::vector<uint32_t>& targets) -> std::optional<size_t> {
+        if (targets.empty()) return std::nullopt;
+        for (const auto& sl : vt.slots) {
+            if (std::find(targets.begin(), targets.end(), sl.fn_rva) != targets.end()) return sl.index;
+            auto body = reader_.read_buffer(client_mod_->base + sl.fn_rva, 0x500);
+            for (size_t i = 0; i + 5 < body.size(); ++i) {
+                if (i > 4 && body[i] == 0xCC && body[i + 1] == 0xCC && body[i + 2] == 0xCC) break;
+                if (body[i] == 0xE8) {
+                    int32_t disp = 0;
+                    std::memcpy(&disp, body.data() + i + 1, sizeof(disp));
+                    uint32_t callee = sl.fn_rva + static_cast<uint32_t>(i + 5 + disp);
+                    if (std::find(targets.begin(), targets.end(), callee) != targets.end()) {
+                        return sl.index;
+                    }
+                }
+            }
+        }
+        return std::nullopt;
+    };
+
+    auto find_vt_slot_str = [&](const cs2::core::VTableDump& vt, const char* substr) -> std::optional<size_t> {
+        const size_t slen = std::strlen(substr);
+        for (const auto& sl : vt.slots) {
+            if (sl.signature.find(substr) != std::string::npos) return sl.index;
+            auto body = reader_.read_buffer(client_mod_->base + sl.fn_rva, 0x1000);
+            for (size_t i = 0; i + 7 < body.size(); ++i) {
+                if (i > 4 && body[i] == 0xCC && body[i + 1] == 0xCC && body[i + 2] == 0xCC) break;
+                if ((body[i] == 0x48 || body[i] == 0x4C) && body[i + 1] == 0x8D && (body[i + 2] & 0xC7) == 0x05) {
+                    int32_t disp = 0;
+                    std::memcpy(&disp, body.data() + i + 3, sizeof(disp));
+                    uintptr_t targ_va = client_mod_->base + sl.fn_rva + i + 7 + disp;
+                    if (auto s = reader_.read_cstr(targ_va, 160)) {
+                        if (s->find(substr) != std::string::npos && slen > 0) return sl.index;
+                    }
+                }
+            }
+        }
+        return std::nullopt;
+    };
+
+    // ClientModeCSNormal largest RTTI vtable
+    cs2::core::VTableDump cm_best_vt;
+    {
+        auto cm_vts = cs2::core::find_rtti_primary_vtables(
+            reader_, *client_mod_, ".?AVClientModeCSNormal@@", sec_cache_);
+        for (uintptr_t vt_addr : cm_vts) {
+            auto cand = cs2::core::analyze_vtable_at(
+                reader_, *client_mod_, vt_addr, "ClientModeCSNormal", 0, 48);
+            if (cand.slots.size() > cm_best_vt.slots.size()) {
+                cm_best_vt = std::move(cand);
+            }
+        }
+    }
+
+    auto emit_from_xref_or_vt = [&](const char* name, const char* desc, const cs2::core::VTableDump& vt,
+                                     const char* vt_label, const std::vector<uint32_t>& xrefs, const char* xref_label) {
+        if (auto idx = find_vt_slot_calling(vt, xrefs)) {
+            auto sig = cs2::core::generate_function_signature(
+                reader_, *client_mod_, sec_cache_, vt.slots[*idx].fn_rva,
+                name, std::string(vt_label) + "::vtable[" + std::to_string(*idx) + "] + " + xref_label,
+                desc, static_cast<int>(*idx));
+            if (sig.found) { snap.signatures.push_back(std::move(sig)); return; }
+        }
+        for (uint32_t fn_rva : xrefs) {
+            auto sig = cs2::core::generate_function_signature(
+                reader_, *client_mod_, sec_cache_, fn_rva, name, xref_label, desc, -1);
+            if (sig.found) { snap.signatures.push_back(std::move(sig)); return; }
+        }
+        snap.logs.push_back(std::string("[Signatures] ") + name + ": " + xref_label + " did not resolve");
+        snap.signatures.push_back({name, "client.dll", std::string("unresolved: ") + xref_label, desc});
+    };
+
+    emit_from_xref_or_vt("LevelInit", "Called when a map/level initializes entities",
+                         cm_best_vt, "ClientModeCSNormal",
+                         find_str_xref_fns("game_newmap", true), "String XREF (game_newmap)");
+
+    emit_from_xref_or_vt("LevelShutdown", "Called when disconnecting or unloading a map",
+                         cm_best_vt, "ClientModeCSNormal",
+                         find_str_xref_fns("map_shutdown", true), "String XREF (map_shutdown)");
+
     if (const auto* s2c_vt = find_vt("Source2Client002")) {
-        if (s2c_vt->slots.size() > 3) {
+        auto fsn_idx = find_vt_slot_str(*s2c_vt, "FrameNetUpdate");
+        if (!fsn_idx) fsn_idx = find_vt_slot_str(*s2c_vt, "FrameStageNotify");
+        if (fsn_idx) {
             snap.signatures.push_back(cs2::core::generate_function_signature(
-                reader_, *client_mod_, sec_cache_, s2c_vt->slots[3].fn_rva,
-                "LevelInit", "Source2Client002::vtable[3]",
-                "Called when a map/level initializes entities", 3));
-        }
-        if (s2c_vt->slots.size() > 4) {
-            snap.signatures.push_back(cs2::core::generate_function_signature(
-                reader_, *client_mod_, sec_cache_, s2c_vt->slots[4].fn_rva,
-                "LevelShutdown", "Source2Client002::vtable[4]",
-                "Called when disconnecting or unloading a map", 4));
-        }
-        if (s2c_vt->slots.size() > 36) {
-            snap.signatures.push_back(cs2::core::generate_function_signature(
-                reader_, *client_mod_, sec_cache_, s2c_vt->slots[36].fn_rva,
-                "FrameStageNotify", "Source2Client002::vtable[36]",
-                "Per-frame client stage callback (net update / render)", 36));
+                reader_, *client_mod_, sec_cache_, s2c_vt->slots[*fsn_idx].fn_rva,
+                "FrameStageNotify", "Source2Client002::vtable[" + std::to_string(*fsn_idx) + "] (FrameNetUpdate)",
+                "Per-frame client stage callback (net update / render)", static_cast<int>(*fsn_idx)));
+        } else {
+            snap.logs.push_back("[Signatures] FrameStageNotify: no FrameNetUpdate/FrameStageNotify string ref in Source2Client002");
+            snap.signatures.push_back({"FrameStageNotify", "client.dll", "unresolved: Source2Client002 string ref", "Per-frame client stage callback (net update / render)"});
         }
     }
 
@@ -688,40 +799,172 @@ void BridgeApp::run_discovery_pass(BridgeSnapshot& snap, bool quiet) {
         return std::nullopt;
     };
 
-    // 3. CCSGOInput hooks (CreateMove, ValidateInput)
+    // 3. CCSGOInput hooks (CreateMove + ValidateInput via String XREF & VTable Call-Graph)
+    cs2::core::VTableDump inp_vt;
     if (auto csgo_input_rva = find_client_global_rva("dwCSGOInput")) {
         if (auto csgo_input_ptr = reader_.read<uintptr_t>(client_mod_->base + *csgo_input_rva);
             csgo_input_ptr && *csgo_input_ptr > 0x10000) {
-            auto inp_vt = cs2::core::analyze_instance_vtable(
+            inp_vt = cs2::core::analyze_instance_vtable(
                 reader_, *client_mod_, *csgo_input_ptr, "CCSGOInput", 32);
-            if (inp_vt.slots.size() > 5) {
-                snap.signatures.push_back(cs2::core::generate_function_signature(
-                    reader_, *client_mod_, sec_cache_, inp_vt.slots[5].fn_rva,
-                    "CreateMove", "CCSGOInput::vtable[5]",
-                    "Main input tick hook for movement, angles, and UserCmd", 5));
-            }
-            if (inp_vt.slots.size() > 7) {
-                snap.signatures.push_back(cs2::core::generate_function_signature(
-                    reader_, *client_mod_, sec_cache_, inp_vt.slots[7].fn_rva,
-                    "ValidateInput", "CCSGOInput::vtable[7]",
-                    "Validates and clamps view/input state before send", 7));
-            }
         }
     }
 
-    // 4. ClientModeCSNormal OverrideView via MSVC RTTI
+    emit_from_xref_or_vt("CreateMove", "Main input tick hook for movement, angles, and UserCmd",
+                         inp_vt, "CCSGOInput",
+                         find_str_xref_fns("cl: CreateMove clamped invalid attack history index", false),
+                         "String XREF (cl: CreateMove clamped...)");
+
+    emit_from_xref_or_vt("ValidateInput", "Validates and clamps view/input state before send",
+                         inp_vt, "CCSGOInput",
+                         find_str_xref_fns("WARNING: Client reached the maximum number of sub-tick moves", false),
+                         "String XREF (maximum number of sub-tick moves)");
+
+    // 4. ClientModeCSNormal OverrideView via unique float-ops + dynamic_cast 1-hop callee string check
     {
-        auto cm_vts = cs2::core::find_rtti_primary_vtables(
-            reader_, *client_mod_, ".?AVClientModeCSNormal@@", sec_cache_);
-        if (!cm_vts.empty()) {
-            auto cm_vt = cs2::core::analyze_vtable_at(
-                reader_, *client_mod_, cm_vts.front(), "ClientModeCSNormal", 0, 48);
-            if (cm_vt.slots.size() > 18) {
-                snap.signatures.push_back(cs2::core::generate_function_signature(
-                    reader_, *client_mod_, sec_cache_, cm_vt.slots[18].fn_rva,
-                    "OverrideView", "ClientModeCSNormal::vtable[18]",
-                    "Camera FOV, origin, and thirdperson view override hook", 18));
+        std::optional<size_t> ov_idx;
+        size_t ov_matches = 0;
+        for (const auto& sl : cm_best_vt.slots) {
+            auto body = reader_.read_buffer(client_mod_->base + sl.fn_rva, 0x1200);
+            size_t float_ops = 0;
+            bool calls_dc = false;
+            for (size_t k = 0; k + 5 < body.size(); ++k) {
+                if (k > 4 && body[k] == 0xCC && body[k + 1] == 0xCC && body[k + 2] == 0xCC) break;
+                if ((body[k] == 0xF3 && body[k + 1] == 0x0F) ||
+                    (body[k] == 0x0F && (body[k + 1] == 0x2E || body[k + 1] == 0x2F))) {
+                    ++float_ops;
+                }
+                if (body[k] == 0xE8 && !calls_dc && float_ops > 0) {
+                    int32_t disp = 0;
+                    std::memcpy(&disp, body.data() + k + 1, sizeof(disp));
+                    uint32_t callee_rva = sl.fn_rva + static_cast<uint32_t>(k + 5 + disp);
+                    auto cbody = reader_.read_buffer(client_mod_->base + callee_rva, 0x600);
+                    for (size_t m = 0; m + 7 < cbody.size(); ++m) {
+                        if (m > 4 && cbody[m] == 0xCC && cbody[m + 1] == 0xCC && cbody[m + 2] == 0xCC) break;
+                        if ((cbody[m] == 0x48 || cbody[m] == 0x4C) && cbody[m + 1] == 0x8D && (cbody[m + 2] & 0xC7) == 0x05) {
+                            int32_t cdisp = 0;
+                            std::memcpy(&cdisp, cbody.data() + m + 3, sizeof(cdisp));
+                            uintptr_t targ = client_mod_->base + callee_rva + m + 7 + cdisp;
+                            if (auto s = reader_.read_cstr(targ, 48); s && s->find("Bad dynamic_cast!") != std::string::npos) {
+                                calls_dc = true;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
+            if (float_ops >= 8 && calls_dc) {
+                ov_idx = sl.index;
+                ++ov_matches;
+            }
+        }
+        if (ov_matches == 1 && ov_idx) {
+            snap.signatures.push_back(cs2::core::generate_function_signature(
+                reader_, *client_mod_, sec_cache_, cm_best_vt.slots[*ov_idx].fn_rva,
+                "OverrideView", "ClientModeCSNormal::vtable[" + std::to_string(*ov_idx) + "] (float+dynamic_cast)",
+                "Camera FOV, origin, and thirdperson view override hook", static_cast<int>(*ov_idx)));
+
+            // Extract dynamic CViewSetup struct field offsets directly from OverrideView + CalcView
+            auto add_view_field = [&](const char* fname, uint32_t offset, const char* method, const char* note) {
+                cs2::modules::client::ClientGlobalEntry ge;
+                ge.ns = "CViewSetup";
+                ge.name = fname;
+                ge.method = method;
+                if (offset) {
+                    ge.found = true;
+                    ge.rva = offset;
+                    char tmp[64]{};
+                    std::snprintf(tmp, sizeof(tmp), "+0x%X (%s)", offset, note);
+                    ge.preview = tmp;
+                } else {
+                    ge.preview = "Not decoded";
+                }
+                client_discovery_.view_setup.push_back(ge);
+                snap.client.view_setup.push_back(std::move(ge));
+            };
+
+            auto ov_body = reader_.read_buffer(client_mod_->base + cm_best_vt.slots[*ov_idx].fn_rva, 0x600);
+            std::vector<uint32_t> movsd_disps, movss_disps;
+            for (size_t i = 0; i + 8 < ov_body.size(); ++i) {
+                if (i > 4 && ov_body[i] == 0xCC && ov_body[i + 1] == 0xCC && ov_body[i + 2] == 0xCC) break;
+                if ((ov_body[i] == 0xF2 || ov_body[i] == 0xF3) && ov_body[i + 1] == 0x0F && ov_body[i + 2] == 0x11) {
+                    uint8_t modrm = ov_body[i + 3];
+                    if ((modrm & 0xC0) == 0x80 && (modrm & 0x07) != 4 && (modrm & 0x07) != 5) {
+                        uint32_t disp = 0;
+                        std::memcpy(&disp, ov_body.data() + i + 4, sizeof(disp));
+                        if (disp >= 0x100 && disp <= 0x1000) {
+                            if (ov_body[i] == 0xF2) movsd_disps.push_back(disp);
+                            else movss_disps.push_back(disp);
+                        }
+                    }
+                }
+            }
+            std::vector<uint32_t> vec_disps;
+            for (uint32_t vd : movsd_disps) {
+                if (std::find(movss_disps.begin(), movss_disps.end(), vd + 8) != movss_disps.end() &&
+                    std::find(vec_disps.begin(), vec_disps.end(), vd) == vec_disps.end()) {
+                    vec_disps.push_back(vd);
+                }
+            }
+            uint32_t vs_fov = 0;
+            for (uint32_t sd : movss_disps) {
+                if (std::find(movsd_disps.begin(), movsd_disps.end(), sd - 8) == movsd_disps.end()) {
+                    vs_fov = sd;
+                    break;
+                }
+            }
+            add_view_field("m_flFov", vs_fov, "OverrideView movss scan", "float");
+            add_view_field("m_vecOrigin", vec_disps.size() >= 1 ? vec_disps[0] : 0, "OverrideView movsd+movss scan", "Vec3");
+            add_view_field("m_angViewAngles", vec_disps.size() >= 2 ? vec_disps[1] : 0, "OverrideView movsd+movss scan", "QAngle");
+
+            if (*ov_idx > 0) {
+                auto cv_body = reader_.read_buffer(client_mod_->base + cm_best_vt.slots[*ov_idx - 1].fn_rva, 0x1000);
+                bool saw_divss = false;
+                size_t one_pos = 0;
+                std::vector<uint32_t> pre_one;
+                uint32_t vs_aspect = 0;
+                uint32_t vs_aspect_flags = 0;
+                uint32_t vs_vm_fov = 0;
+                for (size_t i = 0; i + 10 < cv_body.size(); ++i) {
+                    if (i > 4 && cv_body[i] == 0xCC && cv_body[i + 1] == 0xCC && cv_body[i + 2] == 0xCC) break;
+                    if (cv_body[i] == 0xC7 && (cv_body[i + 1] & 0xC0) == 0x80 && (cv_body[i + 1] & 0x07) != 4 && (cv_body[i + 1] & 0x07) != 5) {
+                        uint32_t imm = 0;
+                        std::memcpy(&imm, cv_body.data() + i + 6, sizeof(imm));
+                        if (imm == 0x3F800000 && !one_pos) one_pos = i;
+                    }
+                    if (cv_body[i] == 0xF6 && (cv_body[i + 1] & 0xC0) == 0x80 && (cv_body[i + 1] & 0x07) != 4 && (cv_body[i + 1] & 0x07) != 5 &&
+                        cv_body[i + 6] == 0x02) {
+                        uint32_t disp = 0;
+                        std::memcpy(&disp, cv_body.data() + i + 2, sizeof(disp));
+                        if (disp >= 0x400 && disp <= 0x600) vs_aspect_flags = disp;
+                    }
+                    if ((cv_body[i] == 0x48 || cv_body[i] == 0x4C) && cv_body[i + 1] == 0x8D &&
+                        (cv_body[i + 2] & 0xC0) == 0x80 && (cv_body[i + 2] & 0x07) != 4 && (cv_body[i + 2] & 0x07) != 5) {
+                        uint32_t disp = 0;
+                        std::memcpy(&disp, cv_body.data() + i + 3, sizeof(disp));
+                        if (vs_fov && disp == vs_fov + sizeof(float)) vs_vm_fov = disp;
+                    }
+                    if (cv_body[i] == 0xF3 && cv_body[i + 1] == 0x0F && cv_body[i + 2] == 0x5E) saw_divss = true;
+                    if (cv_body[i] == 0xF3 && cv_body[i + 1] == 0x0F && cv_body[i + 2] == 0x11) {
+                        uint8_t modrm = cv_body[i + 3];
+                        if ((modrm & 0xC0) == 0x80 && (modrm & 0x07) != 4 && (modrm & 0x07) != 5) {
+                            uint32_t disp = 0;
+                            std::memcpy(&disp, cv_body.data() + i + 4, sizeof(disp));
+                            if (disp >= 0x400 && disp <= 0x600) {
+                                if (!one_pos) pre_one.push_back(disp);
+                                if (saw_divss && !vs_aspect) vs_aspect = disp;
+                            }
+                        }
+                    }
+                }
+                add_view_field("m_flViewmodelFov", vs_vm_fov, "CalcView lea scan", "float");
+                add_view_field("m_flAspectRatio", vs_aspect, "CalcView divss->movss scan", "float");
+                add_view_field("m_nAspectFlags", vs_aspect_flags, "CalcView test bit 2 scan", "uint8 (bit 0x02)");
+                add_view_field("m_flNearZ", pre_one.size() >= 1 ? pre_one[0] : 0, "CalcView pre-1.0f movss scan", "float");
+                add_view_field("m_flFarZ", pre_one.size() >= 2 ? pre_one[1] : 0, "CalcView pre-1.0f movss scan", "float");
+            }
+        } else {
+            snap.logs.push_back("[Signatures] OverrideView: ambiguous or missing candidate in ClientModeCSNormal vtable");
+            snap.signatures.push_back({"OverrideView", "client.dll", "unresolved: ambiguous/missing candidate", "Camera FOV, origin, and thirdperson view override hook"});
         }
     }
 
@@ -834,6 +1077,37 @@ void BridgeApp::update_telemetry(BridgeSnapshot& snap) {
     snap.localize_telemetry = localize_mod_
         ? cs2::modules::localize::poll_localize_telemetry(reader_, *localize_mod_, localize_discovery_)
         : cs2::modules::localize::LocalizeTelemetry{};
+}
+
+std::vector<std::string> BridgeApp::query_type_scopes() {
+    std::lock_guard<std::mutex> lock(core_mutex_);
+    if (!reader_.is_attached() || !schema_mod_) return {};
+    return cs2::schema::SchemaDumper::enumerate_type_scopes(reader_, *schema_mod_, sec_cache_);
+}
+
+std::vector<cs2::schema::SchemaClassDump> BridgeApp::query_scope_classes(const std::string& scope_name) {
+    std::lock_guard<std::mutex> lock(core_mutex_);
+    std::vector<cs2::schema::SchemaClassDump> out;
+    if (!reader_.is_attached() || !schema_mod_) return out;
+    if (_stricmp(scope_name.c_str(), "client.dll") == 0 && schema_.is_initialized()) {
+        for (const auto& name : schema_.class_names_sorted()) {
+            if (const auto* d = schema_.get_class(reader_, name)) {
+                out.push_back(*d);
+            }
+        }
+        return out;
+    }
+    const auto lay = schema_.layout();
+    cs2::schema::SchemaDumper tmp;
+    if (!tmp.initialize_for_scope(reader_, *schema_mod_, sec_cache_, scope_name, nullptr, lay.stride > 0 ? &lay : nullptr)) {
+        return out;
+    }
+    for (const auto& name : tmp.class_names_sorted()) {
+        if (const auto* d = tmp.get_class(reader_, name)) {
+            out.push_back(*d);
+        }
+    }
+    return out;
 }
 
 } // namespace cs2::app

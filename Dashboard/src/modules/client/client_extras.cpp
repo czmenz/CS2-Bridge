@@ -54,6 +54,7 @@ void discover_sensitivity_convar(
     cs2::core::ModuleSectionCache& cache,
     ClientDiscoveryResult& out) {
     ClientGlobalEntry entry;
+    entry.ns = "tier0_dll";
     entry.name = "dwSensitivity";
     entry.method = "Dynamic ConVar string reflection";
 

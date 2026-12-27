@@ -11,7 +11,7 @@ namespace cs2::ui {
 
 namespace {
 
-constexpr const char* kDashboardBuildVersion = "0.3.0";
+constexpr const char* kDashboardBuildVersion = "0.4.0";
 
 void render_sidebar(
     const cs2::app::BridgeSnapshot& snap,

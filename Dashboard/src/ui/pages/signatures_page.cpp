@@ -87,6 +87,8 @@ void render_signatures_page(const cs2::app::BridgeSnapshot& snap, DashboardUiSta
                 widgets::status_pill("1/1 OK", widgets::PillTone::Success);
             } else if (s.found) {
                 widgets::status_pill("MULTI", widgets::PillTone::Warning);
+            } else if (s.source.rfind("unresolved:", 0) == 0) {
+                widgets::status_pill("MISS", widgets::PillTone::Danger);
             } else {
                 widgets::status_pill("WAIT", widgets::PillTone::Neutral);
             }
@@ -95,6 +97,8 @@ void render_signatures_page(const cs2::app::BridgeSnapshot& snap, DashboardUiSta
             if (fonts().mono) ImGui::PushFont(fonts().mono);
             if (s.found) {
                 ImGui::TextColored(ThemeColors::Blue, "%s", s.ida_pattern.c_str());
+            } else if (s.source.rfind("unresolved:", 0) == 0) {
+                ImGui::TextColored(ThemeColors::Red, "%s", s.source.c_str());
             } else {
                 ImGui::TextColored(ThemeColors::TextTertiary, "-");
             }

@@ -9,6 +9,7 @@
 namespace cs2::modules::client {
 
 struct ClientGlobalEntry {
+    std::string ns = "client_dll";
     std::string name;
     uint32_t rva = 0;
     uintptr_t live_ptr = 0;
@@ -124,6 +125,7 @@ struct ClientTelemetry {
 
 struct ClientDiscoveryResult {
     std::vector<ClientGlobalEntry> globals;
+    std::vector<ClientGlobalEntry> view_setup;
     std::vector<ClientButtonEntry> buttons;
     std::vector<ClientInterfaceEntry> interfaces;
     std::vector<ClientSchemaFieldEntry> key_fields;

@@ -14,6 +14,8 @@ struct SchemaLayout {
     uint32_t stride = 0;                  // Byte size of one SchemaClassFieldData entry
     uint32_t name_slot = 0;               // Byte offset of const char* m_pszName inside field entry
     uint32_t offset_slot = 0;             // Byte offset of int32 field offset inside field entry
+    std::optional<uint32_t> type_slot;    // Byte offset of CSchemaType* inside field entry
+    std::optional<uint32_t> type_name_off;// Byte offset of const char* m_pszName inside CSchemaType
     uint32_t fields_ptr_off = 0;          // Byte offset of fields array pointer in class info
     uint32_t field_count_off = 0;         // Byte offset of uint16 field count in class info
 };
@@ -21,6 +23,7 @@ struct SchemaLayout {
 struct SchemaField {
     std::string name;
     int32_t offset = 0;
+    std::string type_name;
 };
 
 struct SchemaClassDump {

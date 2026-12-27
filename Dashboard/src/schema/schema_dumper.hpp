@@ -19,7 +19,13 @@ public:
         const cs2::core::ModuleInfo& schema_mod,
         cs2::core::ModuleSectionCache& schema_cache,
         const std::string& scope_name,
-        std::string* out_error = nullptr);
+        std::string* out_error = nullptr,
+        const SchemaLayout* known_layout = nullptr);
+
+    static std::vector<std::string> enumerate_type_scopes(
+        const cs2::core::ProcessReader& reader,
+        const cs2::core::ModuleInfo& schema_mod,
+        cs2::core::ModuleSectionCache& schema_cache);
 
     void reset();
     bool is_initialized() const { return initialized_; }

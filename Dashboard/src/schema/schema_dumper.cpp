@@ -36,6 +36,47 @@ std::optional<std::string> looks_like_class_info(const cs2::core::ProcessReader&
     return std::nullopt;
 }
 
+std::optional<std::string> extract_scope_name(
+    const cs2::core::ProcessReader& reader,
+    uintptr_t scope_ptr) {
+    const auto& mem = reader.memory_map();
+    auto blob = reader.read_buffer(scope_ptr, kTypeScopeHeaderProbeBytes);
+    if (blob.empty()) return std::nullopt;
+
+    auto looks_like_dll = [](const std::string& s) {
+        if (s.size() < 5 || s.size() > 64) return false;
+        size_t pos = s.rfind(".dll");
+        if (pos == std::string::npos || pos + 4 != s.size()) return false;
+        for (char c : s) {
+            unsigned char uc = static_cast<unsigned char>(c);
+            if (!(std::isalnum(uc) || uc == '_' || uc == '.')) return false;
+        }
+        return true;
+    };
+
+    for (size_t off = 8; off + 4 < std::min<size_t>(blob.size(), 0x100); ++off) {
+        if (std::isalnum(static_cast<unsigned char>(blob[off]))) {
+            const char* cs = reinterpret_cast<const char*>(blob.data() + off);
+            size_t maxlen = std::min<size_t>(64, blob.size() - off);
+            size_t len = strnlen(cs, maxlen);
+            if (len < maxlen) {
+                std::string cand(cs, len);
+                if (looks_like_dll(cand)) return cand;
+            }
+        }
+    }
+    for (size_t off = 8; off + 8 <= std::min<size_t>(blob.size(), 0x100); off += 8) {
+        uintptr_t p = 0;
+        std::memcpy(&p, blob.data() + off, sizeof(p));
+        if (mem.is_readable(p, 8)) {
+            if (auto s = reader.read_cstr(p, 64)) {
+                if (looks_like_dll(*s)) return *s;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 void SchemaDumper::reset() {
@@ -51,7 +92,8 @@ bool SchemaDumper::initialize_for_scope(
     const cs2::core::ModuleInfo& schema_mod,
     cs2::core::ModuleSectionCache& schema_cache,
     const std::string& scope_name,
-    std::string* out_error) {
+    std::string* out_error,
+    const SchemaLayout* known_layout) {
     reset();
 
     auto schema_vtables = cs2::core::find_rtti_primary_vtables(reader, schema_mod, ".?AVCSchemaSystem@@", schema_cache);
@@ -73,19 +115,75 @@ bool SchemaDumper::initialize_for_scope(
     }
 
     collect_all_classes(reader);
-    auto it = classes_.find("C_BaseEntity");
-    if (it == classes_.end()) {
-        if (out_error) *out_error = "C_BaseEntity class not found in " + scope_name + " TypeScope.";
-        return false;
-    }
+    if (known_layout && known_layout->stride > 0) {
+        layout_ = *known_layout;
+    } else {
+        auto it = classes_.find("C_BaseEntity");
+        if (it == classes_.end()) {
+            if (out_error) *out_error = "C_BaseEntity class not found in " + scope_name + " TypeScope.";
+            return false;
+        }
 
-    if (!detect_schema_field_layout(reader, it->second.ptr, layout_)) {
-        if (out_error) *out_error = "Failed to auto-detect SchemaClassFieldData_t layout from C_BaseEntity.";
-        return false;
+        if (!detect_schema_field_layout(reader, it->second.ptr, layout_)) {
+            if (out_error) *out_error = "Failed to auto-detect SchemaClassFieldData_t layout from C_BaseEntity.";
+            return false;
+        }
     }
 
     initialized_ = true;
     return true;
+}
+
+std::vector<std::string> SchemaDumper::enumerate_type_scopes(
+    const cs2::core::ProcessReader& reader,
+    const cs2::core::ModuleInfo& schema_mod,
+    cs2::core::ModuleSectionCache& schema_cache) {
+    std::vector<std::string> names;
+    auto schema_vtables = cs2::core::find_rtti_primary_vtables(reader, schema_mod, ".?AVCSchemaSystem@@", schema_cache);
+    auto scope_vtables = cs2::core::find_rtti_primary_vtables(reader, schema_mod, ".?AVCSchemaSystemTypeScope@@", schema_cache);
+    if (schema_vtables.empty() || scope_vtables.empty()) return names;
+
+    auto schema_instances = cs2::core::find_singleton_instances(reader, schema_mod, schema_vtables, schema_cache);
+    if (schema_instances.empty()) return names;
+
+    std::unordered_set<uintptr_t> vt_set(scope_vtables.begin(), scope_vtables.end());
+    std::unordered_set<uintptr_t> seen;
+    std::unordered_set<std::string> seen_names;
+    const auto& mem = reader.memory_map();
+
+    auto try_scope = [&](uintptr_t ptr) {
+        if (!ptr || !seen.insert(ptr).second || !mem.is_readable(ptr, 8)) return;
+        auto vt = reader.read<uintptr_t>(ptr);
+        if (!vt || vt_set.find(*vt) == vt_set.end()) return;
+        if (auto sn = extract_scope_name(reader, ptr)) {
+            if (seen_names.insert(*sn).second) {
+                names.push_back(*sn);
+            }
+        }
+    };
+
+    for (uintptr_t sys_addr : schema_instances) {
+        auto data = reader.read_buffer(sys_addr, kSchemaSysProbeBytes);
+        if (data.empty()) continue;
+        for (size_t off = 0; off + 8 <= data.size(); off += 8) {
+            uintptr_t ptr = 0;
+            std::memcpy(&ptr, data.data() + off, sizeof(ptr));
+            if (!mem.is_readable(ptr, 8)) continue;
+            auto first_q = reader.read<uintptr_t>(ptr);
+            if (first_q && vt_set.find(*first_q) != vt_set.end()) {
+                try_scope(ptr);
+                continue;
+            }
+            auto arr = reader.read_buffer(ptr, 64 * 8);
+            if (arr.empty()) continue;
+            for (size_t i = 0; i + 8 <= arr.size(); i += 8) {
+                uintptr_t elem = 0;
+                std::memcpy(&elem, arr.data() + i, sizeof(elem));
+                try_scope(elem);
+            }
+        }
+    }
+    return names;
 }
 
 bool SchemaDumper::find_type_scope(
@@ -291,7 +389,19 @@ void SchemaDumper::load_class_fields(const cs2::core::ProcessReader& reader, Sch
 
         auto name = reader.read_cstr(name_ptr, 96);
         if (name && !name->empty()) {
-            cls.fields.push_back({*name, field_off});
+            std::string type_str;
+            if (layout_.type_slot && layout_.type_name_off) {
+                uintptr_t type_ptr = 0;
+                std::memcpy(&type_ptr, buf.data() + base + *layout_.type_slot, sizeof(type_ptr));
+                if (type_ptr > 0x10000) {
+                    if (auto tname_ptr = reader.read<uintptr_t>(type_ptr + *layout_.type_name_off)) {
+                        if (auto ts = reader.read_cstr(*tname_ptr, 128)) {
+                            type_str = *ts;
+                        }
+                    }
+                }
+            }
+            cls.fields.push_back({*name, field_off, std::move(type_str)});
         }
     }
 }
@@ -313,6 +423,47 @@ std::optional<int32_t> SchemaDumper::find_field_offset(
     if (!cls) return std::nullopt;
     for (const auto& f : cls->fields) {
         if (f.name == field_name) return f.offset;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> extract_scope_name(
+    const cs2::core::ProcessReader& reader,
+    uintptr_t scope_ptr) {
+    const auto& mem = reader.memory_map();
+    auto blob = reader.read_buffer(scope_ptr, kTypeScopeHeaderProbeBytes);
+    if (blob.empty()) return std::nullopt;
+
+    auto looks_like_dll = [](const std::string& s) {
+        if (s.size() < 5 || s.size() > 64) return false;
+        size_t pos = s.rfind(".dll");
+        if (pos == std::string::npos || pos + 4 != s.size()) return false;
+        for (char c : s) {
+            unsigned char uc = static_cast<unsigned char>(c);
+            if (!(std::isalnum(uc) || uc == '_' || uc == '.')) return false;
+        }
+        return true;
+    };
+
+    for (size_t off = 8; off + 4 < std::min<size_t>(blob.size(), 0x100); ++off) {
+        if (std::isalnum(static_cast<unsigned char>(blob[off]))) {
+            const char* cs = reinterpret_cast<const char*>(blob.data() + off);
+            size_t maxlen = std::min<size_t>(64, blob.size() - off);
+            size_t len = strnlen(cs, maxlen);
+            if (len < maxlen) {
+                std::string cand(cs, len);
+                if (looks_like_dll(cand)) return cand;
+            }
+        }
+    }
+    for (size_t off = 8; off + 8 <= std::min<size_t>(blob.size(), 0x100); off += 8) {
+        uintptr_t p = 0;
+        std::memcpy(&p, blob.data() + off, sizeof(p));
+        if (mem.is_readable(p, 8)) {
+            if (auto s = reader.read_cstr(p, 64)) {
+                if (looks_like_dll(*s)) return *s;
+            }
+        }
     }
     return std::nullopt;
 }
