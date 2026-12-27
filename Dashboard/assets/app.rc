@@ -1,0 +1,11 @@
+#include "../src/ui/resource.h"
+
+IDI_APP_ICON            ICON    "app.ico"
+
+IDR_FONT_INTER_REG      RCDATA  "fonts/Inter-Regular.ttf"
+IDR_FONT_INTER_SEMI     RCDATA  "fonts/Inter-SemiBold.ttf"
+IDR_FONT_INTER_BOLD     RCDATA  "fonts/Inter-Bold.ttf"
+IDR_FONT_JETBRAINS      RCDATA  "fonts/JetBrainsMono-Regular.ttf"
+IDR_FONT_RUSSO_ONE      RCDATA  "fonts/RussoOne-Regular.ttf"
+IDR_FONT_FA_SOLID       RCDATA  "fonts/fa-solid-900.ttf"
+

@@ -3,7 +3,7 @@
 > **Warning:** The entire source code of this repository is generated using artificial intelligence (AI).
 
 > **Status: Work in Progress (Experimental R&D)**  
-> Open-source dynamic auto-dumper, runtime memory reflection framework, and **CS2Tester** external dev inspector (`Testing/`).
+> Open-source dynamic auto-dumper, runtime memory reflection framework, and **CS2Dashboard** external live inspector (`Dashboard/`).
 
 **CS2-Bridge** dynamically discovers Counter-Strike 2 (`cs2.exe`) vtables, Source 2 `SchemaSystem` classes/fields, `CreateInterface` exports, input `buttons`, and live entity pointers directly from process memory at runtime, with **no hardcoded game offsets** and **no static byte signatures**.
 
@@ -11,7 +11,7 @@
 
 ## DLL Auto-Dumper Progress (0% - 100%)
 
-Progress is tracked strictly per dedicated module under `Testing/src/modules/<dll>/`. Core utilities (`core/`, `schema/`) are not counted as finished DLL dumpers until that DLL has its own module dumper.
+Progress is tracked strictly per dedicated module under `Dashboard/src/modules/<dll>/`. Core utilities (`core/`, `schema/`) are not counted as finished DLL dumpers until that DLL has its own module dumper.
 
 <p align="center">
   <img src=".github/badges/dll-progress.svg" alt="CS2-Bridge DLL Auto-Dumper Progress" width="880" />
@@ -29,15 +29,16 @@ Full interactive documentation, beginner's guide (offsets, byte patterns vs. liv
 
 ---
 
-## Project Layout (`Testing/`)
+## Project Layout (`Dashboard/`)
 
 ```text
-Testing/
+Dashboard/
   CMakeLists.txt
+  assets/fonts/                 # Inter, JetBrains Mono, Russo One, FontAwesome 6 Solid
   ext/
     imgui/                      # Dear ImGui + Win32 + DirectX 11 backends
   src/
-    main.cpp                    # Win32 + DX11 loop and --cli self-test mode
+    main.cpp                    # Borderless DWM-rounded Win32 + DX11 loop & --cli mode
     core/
       memory.hpp / .cpp         # ProcessReader, MemoryMap (VirtualQueryEx), PE sections
       rtti.hpp / .cpp           # MSVC x64 RTTI primary vtable & singleton resolver
@@ -50,26 +51,25 @@ Testing/
       client_types.hpp          # Client offsets, buttons, interfaces, telemetry structs
       client_dumper.hpp / .cpp  # client.dll dynamic globals, ViewMatrix, GlobalVars, ViewAngles
       client_extras.hpp / .cpp  # ConVar sensitivity, KeyButton_t scanner, CreateInterface
-      client_telemetry.hpp/.cpp # Live LocalPawn, Controller, GameRules, Buttons polling
+      client_telemetry.hpp/.cpp # Live LocalPawn, Controller, GameRules, ViewMatrix, Buttons
     modules/inputsystem/
       inputsystem_types.hpp     # InputSystem offsets, interfaces, and HWND telemetry structs
       inputsystem_dumper.hpp/.cpp # inputsystem.dll dwInputSystem, dwInputStackSystem, live HWND
     app/
       bridge_state.hpp          # Thread-safe UI snapshot
-      bridge_app.hpp / .cpp     # Background discovery & polling coordinator
+      bridge_app.hpp / .cpp     # Background discovery, Menu <-> Match sync & polling
     ui/
-      theme.hpp / .cpp          # Dark translucent dev theme
-      modules_window.hpp / .cpp # Core & full process DLL status
-      client_window.hpp / .cpp  # Globals, Schema, Buttons, Interfaces, Live Telemetry
-      inputsystem_window.hpp/.cpp # inputsystem.dll Globals, Interfaces & HWND Verification
-      schema_window.hpp / .cpp  # Interactive client.dll Schema Explorer
-      log_window.hpp / .cpp     # Timestamped discovery log
-      dashboard.hpp / .cpp      # Top control bar, overlay mode & opacity controls
+      icons_fa.hpp              # Verified FontAwesome 6 Solid UTF-8 glyph constants
+      theme.hpp / .cpp          # Documentation-matched dark palette, font loader, animations
+      widgets.hpp / .cpp        # Seamless titlebar, cards, animated toggles/dropdowns, context menu
+      splash.hpp / .cpp         # Russo One "CS" -> "2 Bridge" animated startup splash
+      shell.hpp / .cpp          # Fixed sidebar + page router + toast notifications
+      pages/                    # Overview, Modules, client.dll, inputsystem.dll, Telemetry, Schema, Logs
 ```
 
 ---
 
-## Building & Running `CS2Tester`
+## Building & Running `CS2Dashboard`
 
 ### Requirements
 
@@ -80,18 +80,18 @@ Testing/
 ### Build with CMake
 
 ```powershell
-cmake -S Testing -B Testing/build -A x64
-cmake --build Testing/build --config Release -j
+cmake -S Dashboard -B Dashboard/build -A x64
+cmake --build Dashboard/build --config Release -j
 ```
 
 ### Run GUI or CLI Self-Test
 
 ```powershell
-# External ImGui Dev Dashboard (toggle Transparent Overlay Mode in top bar; INSERT = click-through)
-.\Testing\build\Release\CS2Tester.exe
+# Borderless Rounded Desktop Dashboard (all fonts & icon embedded in the standalone EXE)
+.\Dashboard\build\Release\CS2Dashboard.exe
 
 # Console self-test
-.\Testing\build\Release\CS2Tester.exe --cli
+.\Dashboard\build\Release\CS2Dashboard.exe --cli
 ```
 
 ---

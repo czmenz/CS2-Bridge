@@ -1,6 +1,30 @@
 # Changelog
 
-All notable changes to **CS2-Bridge** (`Testing/` C++20 dynamic inspector & dumper) are documented in this file.
+All notable changes to **CS2-Bridge** (`Dashboard/` C++20 dynamic inspector & dumper) are documented in this file.
+
+## [0.5.0] - 2026-12-27
+
+### Added
+- **Full `Dashboard/` Rework (`CS2Dashboard.exe`, `v0.1.1`):**
+  - Renamed `Testing/` to `Dashboard/` and replaced floating ImGui windows with a fixed, non-resizable, borderless Win32 + DX11 desktop application featuring Windows 11 DWM rounded corners (`8px`).
+  - Seamless top titlebar (`CS2 Bridge - Dashboard` on the left, FontAwesome `X` icon on the right turning red on hover without a box, zero divider line, instant hide/exit on click, `WM_NCACTIVATE`/`WM_NCPAINT` white-outline suppression, and `Tab` focus disabled).
+  - Embedded all assets directly into the standalone `.exe` via Win32 resources (`Dashboard/assets/app.rc`, `Dashboard/src/ui/resource.h`): `Inter` (Regular/SemiBold/Bold), `JetBrains Mono`, `Russo One`, `FontAwesome 6 Free Solid`, and multi-size rounded `app.ico` (`16` to `256` px).
+  - Animated startup splash (`Dashboard/src/ui/splash.cpp`) in `Russo One`: centered `CS` sliding left while `2 Bridge` types out, crossfading into the dual-panel Documentation-styled shell (`#08080a`, `#0c0c0f`, `#0e0e11`, `#1f1f26`, `#5b8dff`, `#3ccf8e`).
+  - Pure custom rounded list/table engine (`begin_custom_list`, `begin_custom_row`, `custom_cell`) replacing `ImGui::BeginTable` across `Overview`, `Process & DLLs`, `client.dll`, `inputsystem.dll`, and `Schema Explorer`.
+  - Smoothly animated collapsible sidebar groups (`PushClipRect` + rotating vector chevron), `animated_dropdown`, `segmented_tabs`, floating toast notifications, and opaque custom right-click context menus (`Copy Symbol`, `Copy Offset`, `Copy Live Pointer`, `Copy C++ constexpr`).
+  - Clean `Overview` unified 18-DLL list (`client.dll`, `inputsystem.dll`, plus 16 queued modules) and 2x2 `Live Telemetry` key-value cards (`LocalPlayer Vitals`, `Position & Combat`, `4x4 ViewMatrix`, `Match & GlobalVars`).
+  - Sidebar session header dynamically reads `CS2 Build` from `csgo/steam.inf` and distinguishes `In Game` vs `In Lobby` (filtering out the Main Menu background dummy pawn with `gv_max_clients <= 1 && team == 0 && life_state != 0`), with `v0.1.1` build version/date footer.
+- **`.text` RIP-Relative XREF Decoder (`Dashboard/src/core/xref.hpp`, `xref.cpp`):**
+  - Resolves `dwPlantedC4` (`0x25718D8`) and `dwWeaponC4` (`0x24C2C00`) even in the Main Menu by locating MSVC RTTI primary vtable XREFs in `.text` and decoding forward `mov [rip+disp32], reg` writes into `.data` without hardcoded offsets or static byte patterns.
+- **`dwGlowManager` (`client.dll`):**
+  - Added dynamic MSVC RTTI discovery (`.?AVCGlowManager@@`) and live pointer telemetry (`15/15` client globals).
+
+### Fixed & Improved
+- **Session RVA Persistence & 60Hz Polling (`BridgeApp`):**
+  - Preserves already-discovered static RVAs (including `16/16` `buttons`, `dwViewAngles`, `dwViewMatrix`, `dwGlowManager`, `dwWeaponC4`, `dwPlantedC4`) across Menu <-> Match transitions for the lifetime of the `cs2.exe` process.
+  - Removed repeated `.rdata` cache clears on quiet background syncs and increased telemetry polling to `16ms` (`60Hz`), eliminating 1-second UI stalls.
+- **`discover_highest_entity_index` (`client_dumper.cpp`):**
+  - Added `chunk 0` active entity upper-bound probing so low-entity Main Menu states also resolve cleanly while still preferring `>= 65` in matches.
 
 ## [0.4.1] - 2026-12-27
 
